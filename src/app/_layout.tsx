@@ -1,50 +1,53 @@
+import { DatabaseProvider } from "@/components/database-provider";
+import { colors } from "@/theme/colors";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { Platform } from "react-native";
 
-// import * as SplashScreen from "expo-splash-screen";
-// SplashScreen.preventAutoHideAsync();
-
 export default function RootLayout() {
   return (
-    <NativeTabs
-      minimizeBehavior="onScrollDown"
-      iconColor={{
-        default: "#999999",
-        selected: "#000000",
-      }}
-      {...Platform.select({
-        android: {
-          tintColor: "#000000",
-          labelStyle: {
-            color: "#999999",
+    <DatabaseProvider>
+      <NativeTabs
+        minimizeBehavior="onScrollDown"
+        iconColor={{
+          default: "#8e8e93",
+          selected: colors.brand,
+        }}
+        {...Platform.select({
+          android: {
+            tintColor: colors.brand,
+            labelStyle: {
+              color: "#8e8e93",
+            },
+            backgroundColor: "#FFFFFF",
+            indicatorColor: colors.brandMuted,
+            rippleColor: "#0b6e6b20",
           },
-          backgroundColor: "#FFFFFF",
-          indicatorColor: "#E5E5E5",
-          rippleColor: "#00000020",
-        },
-      })}
-    >
-      <NativeTabs.Trigger name="(index)">
-        <NativeTabs.Trigger.Icon
-          sf={{ default: "house", selected: "house.fill" }}
-          md="home"
-        />
-        <NativeTabs.Trigger.Label>Dashboard</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="(orders)">
-        <NativeTabs.Trigger.Icon
-          sf={{ default: "cart", selected: "cart.fill" }}
-          md="shopping_cart"
-        />
-        <NativeTabs.Trigger.Label>Orders</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="(products)" role="search">
-        <NativeTabs.Trigger.Icon
-          sf={{ default: "shippingbox", selected: "shippingbox.fill" }}
-          md="inventory_2"
-        />
-        <NativeTabs.Trigger.Label>Products</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-    </NativeTabs>
+        })}
+      >
+        <NativeTabs.Trigger name="(aquarium)">
+          <NativeTabs.Trigger.Icon
+            sf={{ default: "fish", selected: "fish.fill" }}
+            md="water"
+          />
+          <NativeTabs.Trigger.Label>魚缸</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+
+        <NativeTabs.Trigger name="encyclopedia">
+          <NativeTabs.Trigger.Icon
+            sf={{ default: "book", selected: "book.fill" }}
+            md="menu_book"
+          />
+          <NativeTabs.Trigger.Label>圖鑑</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+
+        <NativeTabs.Trigger name="catch">
+          <NativeTabs.Trigger.Icon
+            sf={{ default: "camera", selected: "camera.fill" }}
+            md="photo_camera"
+          />
+          <NativeTabs.Trigger.Label>紀錄</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+      </NativeTabs>
+    </DatabaseProvider>
   );
 }

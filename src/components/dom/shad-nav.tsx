@@ -29,17 +29,16 @@ import {
 } from "@/components/ui/tooltip";
 import { clsx } from "clsx";
 import {
-  Home,
-  Package,
+  BookOpen,
+  Camera,
+  Fish,
   Package2,
   PanelLeft,
   Search,
-  Settings,
-  ShoppingCart,
 } from "lucide-react";
 import React from "react";
 
-import { Href, Link, useSegments } from "expo-router";
+import { Href, Link, usePathname } from "expo-router";
 
 export function SideBarTab({
   href,
@@ -97,8 +96,18 @@ export function SheetTab({
   );
 }
 
+function useNavSelection() {
+  const pathname = usePathname();
+  return {
+    pathname,
+    aquarium: pathname === "/" || pathname.startsWith("/(aquarium)"),
+    encyclopedia: pathname.startsWith("/encyclopedia"),
+    catchTab: pathname.startsWith("/catch"),
+  };
+}
+
 export function SideNavigationBar() {
-  const [, segment] = useSegments();
+  const nav = useNavSelection();
 
   return (
     <aside className="fixed inset-y-0 left-0 z-10 hidden w-14 flex-col border-r bg-background sm:flex">
@@ -108,55 +117,45 @@ export function SideNavigationBar() {
           className="flex group h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:h-8 md:w-8 md:text-base"
         >
           <Package2 className="h-4 w-4 transition-all group-hover:scale-110" />
-          <span className="sr-only">Acme Inc</span>
+          <span className="sr-only">釣魚人</span>
         </Link>
 
         <SideBarTab
-          href={"/"}
-          title={"Dashboard"}
-          icon={<Home className="h-5 w-5" />}
-          selected={!segment}
+          href="/"
+          title="魚缸"
+          icon={<Fish className="h-5 w-5" />}
+          selected={nav.aquarium}
         />
 
         <SideBarTab
-          href="/orders"
-          title="Orders"
-          icon={<ShoppingCart className="h-5 w-5" />}
-          selected={segment === "orders"}
+          href="/encyclopedia"
+          title="圖鑑"
+          icon={<BookOpen className="h-5 w-5" />}
+          selected={nav.encyclopedia}
         />
 
         <SideBarTab
-          href="/products"
-          title="Products"
-          icon={<Package className="h-5 w-5" />}
-          selected={segment === "products"}
+          href="/catch"
+          title="紀錄"
+          icon={<Camera className="h-5 w-5" />}
+          selected={nav.catchTab}
         />
-      </nav>
-      <nav className="mt-auto flex flex-col items-center gap-4 px-2 py-4">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Link
-              href="/alert"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground md:h-8 md:w-8"
-            >
-              <Settings className="h-5 w-5" />
-              <span className="sr-only">Settings</span>
-            </Link>
-          </TooltipTrigger>
-          <TooltipContent side="right">Settings</TooltipContent>
-        </Tooltip>
       </nav>
     </aside>
   );
 }
 
 function DrawerSheet() {
-  const [, segment] = useSegments();
+  const nav = useNavSelection();
   const [open, setOpen] = React.useState(false);
+  const pathRef = React.useRef(nav.pathname);
 
-  React.useEffect(() => {
-    setOpen(false);
-  }, [segment]);
+  if (pathRef.current !== nav.pathname) {
+    pathRef.current = nav.pathname;
+    if (open) {
+      setOpen(false);
+    }
+  }
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -178,32 +177,26 @@ function DrawerSheet() {
             className="group flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:text-base"
           >
             <Package2 className="h-5 w-5 transition-all group-hover:scale-110" />
-            <span className="sr-only">Acme Inc</span>
+            <span className="sr-only">釣魚人</span>
           </Link>
 
           <SheetTab
             href="/"
-            title="Dashboard"
-            icon={<Home className="h-5 w-5" />}
-            selected={!segment}
+            title="魚缸"
+            icon={<Fish className="h-5 w-5" />}
+            selected={nav.aquarium}
           />
           <SheetTab
-            href="/orders"
-            title="Orders"
-            icon={<ShoppingCart className="h-5 w-5" />}
-            selected={segment === "orders"}
+            href="/encyclopedia"
+            title="圖鑑"
+            icon={<BookOpen className="h-5 w-5" />}
+            selected={nav.encyclopedia}
           />
           <SheetTab
-            href="/products"
-            title="Products"
-            icon={<Package className="h-5 w-5" />}
-            selected={segment === "products"}
-          />
-          <SheetTab
-            href="/alert"
-            title="Settings"
-            icon={<Settings className="h-5 w-5" />}
-            selected={segment === "alert"}
+            href="/catch"
+            title="紀錄"
+            icon={<Camera className="h-5 w-5" />}
+            selected={nav.catchTab}
           />
         </nav>
       </SheetContent>
@@ -219,18 +212,18 @@ export function Header() {
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbLink asChild>
-              <Link href="/">Dashboard</Link>
+              <Link href="/">魚缸</Link>
             </BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
             <BreadcrumbLink asChild>
-              <Link href="/products">Products</Link>
+              <Link href="/encyclopedia">圖鑑</Link>
             </BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
-            <BreadcrumbPage>Edit Product</BreadcrumbPage>
+            <BreadcrumbPage>釣魚人</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
