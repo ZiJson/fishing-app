@@ -1,36 +1,32 @@
-# Expo Router and shadcn
+# 釣魚人 (fishing-app)
 
-Use [Expo Router](https://docs.expo.dev/router/introduction/) with [Shadcn](https://ui.shadcn.com/) styling on web (Shadcn does not support native).
+可互動、可分享的釣魚日誌（Expo + React Native）。MVP step 1：拍照入帳 → 本機儲存 → 圖鑑列表。
 
-This template uses Postcss, autoprefixer, and tailwindcss to style the web version of the app. The project is configured to use a root `/src` directory for all source files.
+## Tabs
 
-New shadcn components can be added [according to the docs](https://ui.shadcn.com/docs/components/accordion), i.e. by running the CLI: `npx shadcn@latest add accordion`
+- **魚缸** — placeholder（虛擬魚缸後續再做）
+- **圖鑑** — 讀取 SQLite 中的漁獲列表／詳情
+- **紀錄** — 相機或相簿 → 確認 → `expo-file-system` + `expo-sqlite`
 
-## Launch your own
-
-[![Launch with Expo](https://github.com/expo/examples/blob/master/.gh-assets/launch.svg?raw=true)](https://launch.expo.dev/?github=https://github.com/expo/examples/tree/master/with-shadcn)
-
-## 🚀 How to use
-
-Start an Expo app with this template:
+## Run (Expo Go / simulator)
 
 ```sh
-npx create-expo-app -e with-shadcn
+npm install
+npx expo start
 ```
 
-Or run in the browser with Stackblitz:
+Then open in **Expo Go** on a device, or press `i` / `a` for iOS / Android simulators.
 
-<a href="https://stackblitz.com/github/expo/examples/tree/master/with-shadcn">
-  <img alt="Open in Stackblitz" longdesc="Open in Stackblitz" src="https://img.shields.io/badge/Open%20in%20Stackblitz-000.svg?style=flat-square&logo=STACKBLITZ&labelColor=000000&logoColor=fff" />
-</a>
+### Catch → encyclopedia path
 
-## Deploy
+1. Open the **紀錄** tab.
+2. Tap **開啟相機** (physical device) or **從相簿選擇** (simulator-friendly).
+3. Grant camera / photo library permission if prompted.
+4. On **確認漁獲**, enter a species name (required) and optional notes.
+5. Tap **儲存到圖鑑** — photo is copied into the app documents folder and a row is inserted in SQLite.
+6. You land on the detail screen; **圖鑑** shows the same record in the list.
 
-Deploy on all platforms with Expo Application Services (EAS).
+## Stack notes
 
-- Deploy the website: `npx eas-cli deploy` — [Learn more](https://docs.expo.dev/eas/hosting/get-started/)
-- Deploy on iOS and Android using: `npx eas-cli build` — [Learn more](https://expo.dev/eas)
-
-<!-- <a href="https://expo.dev/eas">
-  <img alt="Deploy with EAS" longdesc="Deploy with EAS" src="https://img.shields.io/badge/Deploy%20with%20EAS-000.svg?style=for-the-badge&logo=EXPO&labelColor=000000&logoColor=fff" />
-</a> -->
+- Data: `src/data/` (`db.ts`, `catches.ts`, `catch-photos.ts`)
+- No AI identification and no aquarium swimming in this step.

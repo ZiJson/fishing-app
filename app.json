@@ -1,11 +1,8 @@
 {
   "expo": {
     "orientation": "default",
-    "scheme": "acme",
+    "scheme": "fishing-app",
     "userInterfaceStyle": "light",
-    "android": {
-      "predictiveBackGestureEnabled": false
-    },
     "web": {
       "bundler": "metro",
       "output": "server"
@@ -20,9 +17,30 @@
       "expo-image",
       "expo-router",
       "expo-splash-screen",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "允許釣魚人讀取相簿，以便把漁獲照片加入圖鑑。",
+          "cameraPermission": "允許釣魚人使用相機拍攝漁獲照片。"
+        }
+      ]
     ],
     "name": "fishing-app",
-    "slug": "fishing-app"
+    "slug": "fishing-app",
+    "ios": {
+      "infoPlist": {
+        "NSCameraUsageDescription": "允許釣魚人使用相機拍攝漁獲照片。",
+        "NSPhotoLibraryUsageDescription": "允許釣魚人讀取相簿，以便把漁獲照片加入圖鑑。"
+      }
+    },
+    "android": {
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES"
+      ]
+    }
   }
 }
