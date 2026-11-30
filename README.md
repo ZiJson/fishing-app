@@ -6,51 +6,78 @@
 
 - **魚缸** — placeholder（虛擬魚缸後續再做）
 - **圖鑑** — 讀取 SQLite 中的漁獲列表／詳情
-- **紀錄** — 相機或相簿 → Grok 視覺辨識建議魚種 → 確認 → `expo-file-system` + `expo-sqlite`
+- **紀錄** — 相機或相簿 → 伺服器端 Grok 視覺辨識建議魚種 → 確認 → `expo-file-system` + `expo-sqlite`
 
-## AI fish species ID (xAI Grok)
+## AI fish species ID (xAI Grok via Expo Router)
 
-On the **確認漁獲** screen, the app calls xAI’s Chat Completions API with the catch photo and prefills the species field. You can edit before saving. Missing key, network errors, or unclear photos fall back to manual entry.
+The catch review screen uploads the photo to **our** API route. The server calls xAI; the app never holds `XAI_API_KEY`.
 
 | Item | Value |
 | --- | --- |
-| Endpoint | `POST https://api.x.ai/v1/chat/completions` |
+| App route | `POST /api/identify-species` (`src/app/api/identify-species+api.ts`) |
+| Upstream | `POST https://api.x.ai/v1/chat/completions` |
 | Model | `grok-4.7` (vision-capable) |
-| Docs | [Chat Completions](https://docs.x.ai/developers/model-capabilities/legacy/chat-completions), [Models](https://docs.x.ai/developers/models) |
-| Service module | `src/services/speciesId.ts` |
+| Docs | [API Routes](https://docs.expo.dev/router/reference/api-routes/), [Chat Completions](https://docs.x.ai/developers/model-capabilities/legacy/chat-completions) |
+| Client | `src/services/speciesId.ts` |
+| Server | `src/server/identifySpeciesWithGrok.ts` |
 
-### Set the API key (local / Expo Go)
+Request body: `{ "imageDataUrl": "data:image/jpeg;base64,..." }`  
+Success JSON: `{ commonName, scientificName, confidenceNote, displayName }`
 
-1. Copy `.env.example` → `.env`
-2. Set `XAI_API_KEY=` to your key from [console.x.ai](https://console.x.ai/)
-3. Restart Expo (`npx expo start`) so `app.config.js` picks up the env
+Missing key, network errors, or unclear photos fall back to manual species entry.
 
-`app.config.js` reads `process.env.XAI_API_KEY` (or `EXPO_PUBLIC_XAI_API_KEY`) into `expo.extra.xaiApiKey`, which the app reads via `expo-constants`. This avoids requiring an `EXPO_PUBLIC_` prefix for Expo Go local dev.
+### Env vars
 
-**Security:** a client-side key is **MVP-only**. For production, proxy requests through your own backend so the key never ships in the app bundle.
-
-## Run (Expo Go / simulator)
+| Variable | Where | Purpose |
+| --- | --- | --- |
+| `XAI_API_KEY` | **Server only** (`.env`, never `EXPO_PUBLIC_`) | Auth to xAI from the API route |
+| `EXPO_PUBLIC_API_URL` | Client | Absolute base URL for native/device (e.g. `http://192.168.1.10:8081`). Optional on web / when relative fetch works |
 
 ```sh
-cp .env.example .env   # then set XAI_API_KEY
+cp .env.example .env
+# set XAI_API_KEY=...
+# for a phone on Wi-Fi, set EXPO_PUBLIC_API_URL=http://<PC-LAN-IP>:8081
+```
+
+### Run locally (PC + Expo Go)
+
+1. Put secrets in `.env` (see above).
+2. Start the Expo **dev server** (serves the app **and** API routes — project already has `web.output: "server"`):
+
+```sh
 npm install
 npx expo start
 ```
 
-Then open in **Expo Go** on a device, or press `i` / `a` for iOS / Android simulators.
+API routes are available at `http://localhost:8081/api/...` while Metro is running.
 
-### Catch → AI species → encyclopedia
+3. Open in **Expo Go** (same LAN). If the device cannot reach `localhost`, set `EXPO_PUBLIC_API_URL` to your PC’s LAN IP and reload the app.
+4. Optional smoke test from the PC:
 
-1. Put `XAI_API_KEY` in `.env` and restart Expo.
-2. Open the **紀錄** tab.
-3. Tap **開啟相機** (physical device) or **從相簿選擇** (simulator-friendly).
-4. On **確認漁獲**, wait for **AI 辨識中…** — the species field should prefill (common name + scientific name when available). Edit if needed.
-5. Tap **儲存到圖鑑** — photo is copied into the app documents folder and a row is inserted in SQLite.
-6. You land on the detail screen; **圖鑑** shows the same record in the list.
+```sh
+curl -s -X POST http://localhost:8081/api/identify-species \
+  -H 'Content-Type: application/json' \
+  -d '{"imageDataUrl":"data:image/jpeg;base64,AAAA"}'
+```
 
-Without a key (or on network failure), the species field stays empty and a short hint asks you to type the name manually.
+(Expect a structured error without a real fish photo / with a bad image.)
+
+### Production note (EAS Hosting)
+
+Deploy the web/server bundle later with `npx expo export -p web` and `npx eas-cli@latest deploy` ([EAS Hosting](https://docs.expo.dev/eas/hosting/introduction/)). Store `XAI_API_KEY` as a hosting/server secret (`eas env:create`), not in the client. Point native builds at the deployed origin via the Expo Router `origin` plugin (or `EXPO_UNSTABLE_DEPLOY_SERVER=1` for automatic linking).
+
+To serve an **exported** production bundle locally for testing: `npx expo export -p web` then `npx expo serve`.
+
+## Catch → AI species → encyclopedia
+
+1. Set `XAI_API_KEY` (and `EXPO_PUBLIC_API_URL` if on a physical device).
+2. `npx expo start` → Expo Go.
+3. **紀錄** → camera or library → **確認漁獲**.
+4. Wait for **AI 辨識中…** — species prefills; edit if needed.
+5. **儲存到圖鑑** → detail / **圖鑑** list.
 
 ## Stack notes
 
 - Data: `src/data/` (`db.ts`, `catches.ts`, `catch-photos.ts`)
-- Species ID: `src/services/speciesId.ts` (Grok vision; no aquarium swimming / 3D in this step)
+- Species ID: client `src/services/speciesId.ts` → server `POST /api/identify-species` → Grok
+- No aquarium swimming / 3D in this step
