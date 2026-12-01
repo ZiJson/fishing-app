@@ -6,7 +6,9 @@ export type { SpeciesSuggestion };
 
 export type SpeciesIdErrorCode =
   | "missing_api_key"
+  | "missing_api_token"
   | "missing_api_url"
+  | "unauthorized"
   | "network"
   | "unclear"
   | "api"
@@ -36,6 +38,19 @@ function getApiBaseUrl(): string {
     return fromEnv.trim().replace(/\/$/, "");
   }
   return "";
+}
+
+/**
+ * Bearer token the app sends to our `/api/*` routes.
+ * Must match server-only `API_AUTH_TOKEN`. Client uses `EXPO_PUBLIC_API_AUTH_TOKEN`
+ * so Metro can embed it for local/dev; treat it as a shared app secret, not a user login.
+ */
+function getApiAuthToken(): string | null {
+  const fromEnv = process.env.EXPO_PUBLIC_API_AUTH_TOKEN;
+  if (typeof fromEnv === "string" && fromEnv.trim().length > 0) {
+    return fromEnv.trim();
+  }
+  return null;
 }
 
 function mimeTypeFromUri(uri: string): string {
@@ -77,6 +92,14 @@ function mapServerError(
   body: ApiErrorBody,
 ): SpeciesIdError {
   const message = body.message?.trim() || `辨識服務錯誤（HTTP ${status}）。`;
+  if (
+    status === 401 ||
+    status === 403 ||
+    body.code === "unauthorized"
+  ) {
+    return new SpeciesIdError("unauthorized", message);
+  }
+
   switch (body.code) {
     case "missing_api_key":
       return new SpeciesIdError("missing_api_key", message);
@@ -103,6 +126,13 @@ export async function identifySpeciesFromPhoto(
   const dataUrl = await photoToDataUrl(photoUri);
   const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}${IDENTIFY_PATH}`;
+  const authToken = getApiAuthToken();
+  if (!authToken) {
+    throw new SpeciesIdError(
+      "missing_api_token",
+      "未設定 EXPO_PUBLIC_API_AUTH_TOKEN（須與伺服器 API_AUTH_TOKEN 相同）。",
+    );
+  }
 
   let response: Response;
   try {
@@ -110,6 +140,7 @@ export async function identifySpeciesFromPhoto(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Authorization: `Bearer ${authToken}`,
       },
       body: JSON.stringify({ imageDataUrl: dataUrl }),
       signal: options?.signal,
@@ -163,6 +194,10 @@ export function speciesIdStatusMessage(error: unknown): string {
     switch (error.code) {
       case "missing_api_key":
         return "伺服器未設定 API 金鑰，請手動輸入魚種。";
+      case "missing_api_token":
+        return "未設定 API 授權權杖，請手動輸入魚種。";
+      case "unauthorized":
+        return "API 授權失敗，請檢查 API_AUTH_TOKEN，請手動輸入魚種。";
       case "missing_api_url":
         return "未設定 API 網址，請手動輸入魚種。";
       case "network":
