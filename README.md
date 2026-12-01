@@ -24,6 +24,8 @@ The catch review screen uploads the photo to **our** API route. The server calls
 Request body: `{ "imageDataUrl": "data:image/jpeg;base64,..." }`  
 Success JSON: `{ commonName, scientificName, confidenceNote, displayName }`
 
+The client resizes/re-encodes to JPEG (max edge 1280, quality 0.7) before upload. The server strips whitespace from base64, rejects tiny/huge payloads, and **passes through xAI’s real error** (`{ code, error }` where `error` is a string — not OpenAI’s `{ error: { message } }`). Upstream fields: `upstreamStatus`, `upstreamCode`, `upstreamError`.
+
 Missing key, network errors, or unclear photos fall back to manual species entry.
 
 ### Env vars

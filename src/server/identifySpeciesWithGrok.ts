@@ -2,6 +2,10 @@
  * Server-only Grok vision species ID.
  * Docs: https://docs.x.ai/developers/model-capabilities/legacy/chat-completions
  * Model: grok-4.7 — https://docs.x.ai/developers/models
+ *
+ * xAI image limits (chat/completions): JPEG/PNG/(WebP/ICO per docs); ≥512 total
+ * pixels; max ~20–25 MiB. Errors often look like:
+ * `{ "code": "invalid_image", "error": "…" }`  (error is a STRING, not {message}).
  */
 
 import type {
@@ -14,15 +18,20 @@ export type { IdentifySpeciesFailure, SpeciesSuggestion };
 export const XAI_VISION_MODEL = "grok-4.7";
 export const XAI_CHAT_COMPLETIONS_URL = "https://api.x.ai/v1/chat/completions";
 
+/** Soft cap for decoded image bytes we will forward (well under xAI’s ~20 MiB). */
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+/** Reject tiny/test payloads that fail xAI’s ≥512 total-pixel rule. */
+export const MIN_IMAGE_BYTES = 2 * 1024;
+
 type ChatCompletionResponse = {
   choices?: {
     message?: {
       content?: string | null;
     };
   }[];
-  error?: {
-    message?: string;
-  };
+  code?: string | number;
+  error?: string | { message?: string; code?: string; type?: string };
+  message?: string;
 };
 
 const SYSTEM_PROMPT = `你是台灣／東亞海域的釣魚魚種辨識助手。使用者會提供一張漁獲照片。
@@ -90,8 +99,125 @@ function parseSuggestion(raw: string): SpeciesSuggestion {
   };
 }
 
-function isDataUrl(value: string): boolean {
-  return /^data:image\/[a-zA-Z0-9.+-]+;base64,/.test(value);
+const DATA_URL_RE =
+  /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/;
+
+function normalizeDataUrl(value: string): {
+  mime: string;
+  base64: string;
+  dataUrl: string;
+} {
+  const match = value.trim().match(DATA_URL_RE);
+  if (!match) {
+    const error: IdentifySpeciesFailure = {
+      code: "bad_request",
+      message: "請提供有效的 imageDataUrl（data:image/...;base64,...）。",
+    };
+    throw error;
+  }
+
+  const mime = match[1].toLowerCase();
+  // Strip whitespace/newlines PowerShell or copy-paste often inserts into base64.
+  const base64 = match[2].replace(/\s+/g, "");
+
+  if (!base64 || base64.length % 4 !== 0) {
+    const error: IdentifySpeciesFailure = {
+      code: "bad_request",
+      message:
+        "imageDataUrl 的 base64 無法解碼（可能被截斷或含無效字元）。請改送完整 JPEG。",
+    };
+    throw error;
+  }
+
+  const allowed = new Set([
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/webp",
+  ]);
+  if (!allowed.has(mime)) {
+    const error: IdentifySpeciesFailure = {
+      code: "bad_request",
+      message: `不支援的圖片格式 ${mime}。請使用 JPEG 或 PNG（iPhone 請先轉成 JPEG）。`,
+    };
+    throw error;
+  }
+
+  // Approximate decoded size: 3/4 of base64 length.
+  const approxBytes = Math.floor((base64.length * 3) / 4);
+  if (approxBytes < MIN_IMAGE_BYTES) {
+    const error: IdentifySpeciesFailure = {
+      code: "bad_request",
+      message: `圖片太小（約 ${approxBytes} bytes）。xAI 要求影像總像素 ≥ 512；請送真實漁獲照片。`,
+    };
+    throw error;
+  }
+  if (approxBytes > MAX_IMAGE_BYTES) {
+    const error: IdentifySpeciesFailure = {
+      code: "bad_request",
+      message: `圖片太大（約 ${Math.round(approxBytes / (1024 * 1024))} MiB）。請壓成 ≤ ${MAX_IMAGE_BYTES / (1024 * 1024)} MiB 的 JPEG 再試。`,
+    };
+    throw error;
+  }
+
+  const normalizedMime = mime === "image/jpg" ? "image/jpeg" : mime;
+  return {
+    mime: normalizedMime,
+    base64,
+    dataUrl: `data:${normalizedMime};base64,${base64}`,
+  };
+}
+
+/** xAI uses `{ code, error }` where `error` is often a plain string. */
+export function extractXaiError(
+  payload: ChatCompletionResponse,
+  status: number,
+): Pick<
+  IdentifySpeciesFailure,
+  "message" | "upstreamStatus" | "upstreamCode" | "upstreamError"
+> {
+  const upstreamCode =
+    payload.code !== undefined && payload.code !== null
+      ? String(payload.code)
+      : typeof payload.error === "object" && payload.error?.code
+        ? String(payload.error.code)
+        : undefined;
+
+  let upstreamError: string | undefined;
+  if (typeof payload.error === "string" && payload.error.trim()) {
+    upstreamError = payload.error.trim();
+  } else if (
+    typeof payload.error === "object" &&
+    payload.error?.message?.trim()
+  ) {
+    upstreamError = payload.error.message.trim();
+  } else if (typeof payload.message === "string" && payload.message.trim()) {
+    upstreamError = payload.message.trim();
+  }
+
+  if (!upstreamError) {
+    try {
+      const raw = JSON.stringify(payload);
+      if (raw && raw !== "{}") {
+        upstreamError = raw.slice(0, 500);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const parts = [
+    `xAI HTTP ${status}`,
+    upstreamCode ? `code=${upstreamCode}` : null,
+    upstreamError ?? "（無錯誤訊息）",
+  ].filter(Boolean);
+
+  return {
+    message: parts.join(": "),
+    upstreamStatus: status,
+    upstreamCode,
+    upstreamError,
+  };
 }
 
 /**
@@ -100,13 +226,15 @@ function isDataUrl(value: string): boolean {
 export async function identifySpeciesWithGrok(
   imageDataUrl: string,
 ): Promise<SpeciesSuggestion> {
-  if (!imageDataUrl || !isDataUrl(imageDataUrl)) {
+  if (!imageDataUrl?.trim()) {
     const error: IdentifySpeciesFailure = {
       code: "bad_request",
       message: "請提供有效的 imageDataUrl（data:image/...;base64,...）。",
     };
     throw error;
   }
+
+  const { dataUrl } = normalizeDataUrl(imageDataUrl);
 
   const apiKey = process.env.XAI_API_KEY?.trim();
   if (!apiKey) {
@@ -136,8 +264,9 @@ export async function identifySpeciesWithGrok(
               {
                 type: "image_url",
                 image_url: {
-                  url: imageDataUrl,
-                  detail: "high",
+                  url: dataUrl,
+                  // After client resize, auto is enough and cheaper than high.
+                  detail: "auto",
                 },
               },
               {
@@ -158,21 +287,24 @@ export async function identifySpeciesWithGrok(
   }
 
   let payload: ChatCompletionResponse;
+  const rawText = await response.text();
   try {
-    payload = (await response.json()) as ChatCompletionResponse;
+    payload = JSON.parse(rawText) as ChatCompletionResponse;
   } catch {
     const error: IdentifySpeciesFailure = {
       code: "api",
-      message: `API 回應無法解析（HTTP ${response.status}）。`,
+      message: `API 回應無法解析（HTTP ${response.status}）：${rawText.slice(0, 300)}`,
+      upstreamStatus: response.status,
+      upstreamError: rawText.slice(0, 500),
     };
     throw error;
   }
 
   if (!response.ok) {
+    const extracted = extractXaiError(payload, response.status);
     const error: IdentifySpeciesFailure = {
       code: "api",
-      message:
-        payload.error?.message ?? `辨識服務錯誤（HTTP ${response.status}）。`,
+      ...extracted,
     };
     throw error;
   }

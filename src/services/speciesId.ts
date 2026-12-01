@@ -1,4 +1,5 @@
 import { File } from "expo-file-system";
+import * as ImageManipulator from "expo-image-manipulator";
 
 import type { SpeciesSuggestion } from "@/services/speciesIdTypes";
 
@@ -25,6 +26,9 @@ export class SpeciesIdError extends Error {
 }
 
 const IDENTIFY_PATH = "/api/identify-species";
+/** Longest edge for the JPEG we send to the server (keeps payload under xAI limits). */
+const MAX_EDGE_PX = 1280;
+const JPEG_QUALITY = 0.7;
 
 /**
  * Base URL for Expo Router API routes.
@@ -53,50 +57,56 @@ function getApiAuthToken(): string | null {
   return null;
 }
 
-function mimeTypeFromUri(uri: string): string {
-  const bare = uri.split("?")[0] ?? uri;
-  const ext = bare.match(/\.([a-zA-Z0-9]+)$/)?.[1]?.toLowerCase();
-  switch (ext) {
-    case "png":
-      return "image/png";
-    case "webp":
-      return "image/webp";
-    case "gif":
-      return "image/gif";
-    case "jpg":
-    case "jpeg":
-    default:
-      return "image/jpeg";
-  }
-}
-
+/**
+ * Resize + re-encode to JPEG so we never send HEIC / huge camera files /
+ * mislabeled mime types that trigger xAI `invalid_image` 400s.
+ */
 async function photoToDataUrl(photoUri: string): Promise<string> {
+  try {
+    const result = await ImageManipulator.manipulateAsync(
+      photoUri,
+      [{ resize: { width: MAX_EDGE_PX } }],
+      {
+        compress: JPEG_QUALITY,
+        format: ImageManipulator.SaveFormat.JPEG,
+        base64: true,
+      },
+    );
+
+    if (result.base64?.trim()) {
+      return `data:image/jpeg;base64,${result.base64.replace(/\s+/g, "")}`;
+    }
+  } catch {
+    // Fall through to raw file read.
+  }
+
   const file = new File(photoUri);
   if (!file.exists) {
     throw new SpeciesIdError("unclear", "找不到照片檔案。");
   }
-  const base64 = await file.base64();
+  const base64 = (await file.base64())?.replace(/\s+/g, "");
   if (!base64) {
     throw new SpeciesIdError("unclear", "無法讀取照片內容。");
   }
-  return `data:${mimeTypeFromUri(photoUri)};base64,${base64}`;
+  // Last resort: assume JPEG. HEIC without manipulator may still 400 upstream.
+  return `data:image/jpeg;base64,${base64}`;
 }
 
 type ApiErrorBody = {
   code?: string;
   message?: string;
+  upstreamStatus?: number;
+  upstreamCode?: string;
+  upstreamError?: string;
 };
 
-function mapServerError(
-  status: number,
-  body: ApiErrorBody,
-): SpeciesIdError {
-  const message = body.message?.trim() || `辨識服務錯誤（HTTP ${status}）。`;
-  if (
-    status === 401 ||
-    status === 403 ||
-    body.code === "unauthorized"
-  ) {
+function mapServerError(status: number, body: ApiErrorBody): SpeciesIdError {
+  const message =
+    body.message?.trim() ||
+    body.upstreamError?.trim() ||
+    `辨識服務錯誤（HTTP ${status}）。`;
+
+  if (status === 401 || status === 403 || body.code === "unauthorized") {
     return new SpeciesIdError("unauthorized", message);
   }
 
@@ -205,6 +215,10 @@ export function speciesIdStatusMessage(error: unknown): string {
       case "unclear":
         return error.message || "無法辨識，請手動輸入魚種。";
       case "api":
+        if (error.message && !error.message.startsWith("辨識服務錯誤")) {
+          return `${error.message}（可改手動輸入魚種）`;
+        }
+        return "AI 辨識暫時無法使用，請手動輸入魚種。";
       case "parse":
         return "AI 辨識暫時無法使用，請手動輸入魚種。";
     }
