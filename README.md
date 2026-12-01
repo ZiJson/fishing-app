@@ -31,13 +31,20 @@ Missing key, network errors, or unclear photos fall back to manual species entry
 | Variable | Where | Purpose |
 | --- | --- | --- |
 | `XAI_API_KEY` | **Server only** (`.env`, never `EXPO_PUBLIC_`) | Auth to xAI from the API route |
+| `API_AUTH_TOKEN` | **Server only** (`.env`, never `EXPO_PUBLIC_`) | Bearer secret checked by `src/app/+middleware.ts` for all `/api/*` |
+| `EXPO_PUBLIC_API_AUTH_TOKEN` | Client | Must match `API_AUTH_TOKEN`; sent as `Authorization: Bearer …` |
 | `EXPO_PUBLIC_API_URL` | Client | Absolute base URL for native/device (e.g. `http://192.168.1.10:8081`). Optional on web / when relative fetch works |
 
 ```sh
 cp .env.example .env
 # set XAI_API_KEY=...
+# set API_AUTH_TOKEN and EXPO_PUBLIC_API_AUTH_TOKEN to the same value
 # for a phone on Wi-Fi, set EXPO_PUBLIC_API_URL=http://<PC-LAN-IP>:8081
 ```
+
+### API middleware (Bearer)
+
+Expo Router **server middleware** (`src/app/+middleware.ts`) runs before `/api/*` handlers (SDK 58 stable; `web.output: "server"` already set). It requires `Authorization: Bearer <API_AUTH_TOKEN>`. Missing/malformed → **401**; wrong token → **403**. `OPTIONS` is allowed through for CORS.
 
 ### Run locally (PC + Expo Go)
 
@@ -52,25 +59,45 @@ npx expo start
 API routes are available at `http://localhost:8081/api/...` while Metro is running.
 
 3. Open in **Expo Go** (same LAN). If the device cannot reach `localhost`, set `EXPO_PUBLIC_API_URL` to your PC’s LAN IP and reload the app.
-4. Optional smoke test from the PC:
+4. Smoke-test auth from the PC (PowerShell). Use the same value as `API_AUTH_TOKEN` in `.env`:
+
+```powershell
+# Expect 401 without Authorization
+Invoke-RestMethod -Method GET http://localhost:8081/api/ping
+
+# Expect 200 { pong: true } with Bearer
+$headers = @{ Authorization = "Bearer $env:API_AUTH_TOKEN" }
+Invoke-RestMethod -Method GET http://localhost:8081/api/ping -Headers $headers
+
+# identify-species (structured error without a real fish photo is OK)
+$body = @{ imageDataUrl = "data:image/jpeg;base64,AAAA" } | ConvertTo-Json
+Invoke-RestMethod -Method POST http://localhost:8081/api/identify-species -Headers ($headers + @{ "Content-Type" = "application/json" }) -Body $body
+```
+
+curl equivalents:
 
 ```sh
+curl -s -o /dev/null -w "%{http_code}" http://localhost:8081/api/ping
+# 401
+
+curl -s http://localhost:8081/api/ping -H "Authorization: Bearer $API_AUTH_TOKEN"
+# {"pong":true}
+
 curl -s -X POST http://localhost:8081/api/identify-species \
-  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $API_AUTH_TOKEN" \
+  -H "Content-Type: application/json" \
   -d '{"imageDataUrl":"data:image/jpeg;base64,AAAA"}'
 ```
 
-(Expect a structured error without a real fish photo / with a bad image.)
-
 ### Production note (EAS Hosting)
 
-Deploy the web/server bundle later with `npx expo export -p web` and `npx eas-cli@latest deploy` ([EAS Hosting](https://docs.expo.dev/eas/hosting/introduction/)). Store `XAI_API_KEY` as a hosting/server secret (`eas env:create`), not in the client. Point native builds at the deployed origin via the Expo Router `origin` plugin (or `EXPO_UNSTABLE_DEPLOY_SERVER=1` for automatic linking).
+Deploy the web/server bundle later with `npx expo export -p web` and `npx eas-cli@latest deploy` ([EAS Hosting](https://docs.expo.dev/eas/hosting/introduction/)). Store `XAI_API_KEY` and `API_AUTH_TOKEN` as hosting/server secrets (`eas env:create`), not only in the client. Point native builds at the deployed origin via the Expo Router `origin` plugin (or `EXPO_UNSTABLE_DEPLOY_SERVER=1` for automatic linking).
 
 To serve an **exported** production bundle locally for testing: `npx expo export -p web` then `npx expo serve`.
 
 ## Catch → AI species → encyclopedia
 
-1. Set `XAI_API_KEY` (and `EXPO_PUBLIC_API_URL` if on a physical device).
+1. Set `XAI_API_KEY`, matching `API_AUTH_TOKEN` / `EXPO_PUBLIC_API_AUTH_TOKEN`, and `EXPO_PUBLIC_API_URL` if on a physical device.
 2. `npx expo start` → Expo Go.
 3. **紀錄** → camera or library → **確認漁獲**.
 4. Wait for **AI 辨識中…** — species prefills; edit if needed.
