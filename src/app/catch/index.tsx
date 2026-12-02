@@ -134,7 +134,7 @@ export default function CatchCaptureScreen() {
             color: colors.secondaryLabel,
           }}
         >
-          先拍照或從相簿選圖，接著填魚種與備註，就會存進本機圖鑑。目前不需 AI。
+          先拍照或從相簿選圖，AI 會建議魚種（可改），再存進本機圖鑑。
         </Text>
       </View>
 

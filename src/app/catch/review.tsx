@@ -6,13 +6,19 @@ import {
   clearPendingPhotoUri,
   getPendingPhotoUri,
 } from "@/data/pending-photo";
+import {
+  identifySpeciesFromPhoto,
+  speciesIdStatusMessage,
+} from "@/services/speciesId";
 import { colors } from "@/theme/colors";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
+  Pressable,
   ScrollView,
   Text,
   TextInput,
@@ -34,6 +40,49 @@ export default function CatchReviewScreen() {
   const [species, setSpecies] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [identifying, setIdentifying] = useState(false);
+  const [identifyHint, setIdentifyHint] = useState<string | null>(null);
+
+  const userEditedSpeciesRef = useRef(false);
+  const identifyAbortRef = useRef<AbortController | null>(null);
+  const photoUriRef = useRef<string | null>(null);
+
+  const runIdentify = useCallback(async (uri: string) => {
+    identifyAbortRef.current?.abort();
+    const controller = new AbortController();
+    identifyAbortRef.current = controller;
+
+    setIdentifying(true);
+    setIdentifyHint(null);
+
+    try {
+      const suggestion = await identifySpeciesFromPhoto(uri, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) {
+        return;
+      }
+      if (!userEditedSpeciesRef.current) {
+        setSpecies(suggestion.displayName);
+      }
+      setIdentifyHint(
+        suggestion.confidenceNote
+          ? `AI 建議：${suggestion.confidenceNote}`
+          : "AI 已建議魚種，可直接修改。",
+      );
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") {
+        return;
+      }
+      if (identifyAbortRef.current === controller) {
+        setIdentifyHint(speciesIdStatusMessage(err));
+      }
+    } finally {
+      if (identifyAbortRef.current === controller) {
+        setIdentifying(false);
+      }
+    }
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -53,9 +102,31 @@ export default function CatchReviewScreen() {
         ]);
         return;
       }
+
+      const isNewPhoto = photoUriRef.current !== uri;
+      photoUriRef.current = uri;
       setPhotoUri(uri);
-    }, []),
+
+      if (isNewPhoto) {
+        userEditedSpeciesRef.current = false;
+        setSpecies("");
+        setIdentifyHint(null);
+        void runIdentify(uri);
+      }
+
+      return () => {
+        identifyAbortRef.current?.abort();
+      };
+    }, [runIdentify]),
   );
+
+  const retryIdentify = () => {
+    if (!photoUri || identifying) {
+      return;
+    }
+    userEditedSpeciesRef.current = false;
+    void runIdentify(photoUri);
+  };
 
   const saveCatch = async () => {
     if (!photoUri) {
@@ -63,7 +134,7 @@ export default function CatchReviewScreen() {
     }
     const trimmedSpecies = species.trim();
     if (!trimmedSpecies) {
-      Alert.alert("請填魚種", "目前先手動輸入魚種名稱。");
+      Alert.alert("請填魚種", "請確認或手動輸入魚種名稱後再儲存。");
       return;
     }
 
@@ -125,16 +196,51 @@ export default function CatchReviewScreen() {
       />
 
       <View style={{ gap: 8 }}>
-        <Text style={{ fontSize: 15, fontWeight: "600", color: colors.label }}>
-          魚種
-        </Text>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
+          <Text style={{ fontSize: 15, fontWeight: "600", color: colors.label }}>
+            魚種
+          </Text>
+          {identifying ? (
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+            >
+              <ActivityIndicator color={colors.brand} />
+              <Text style={{ fontSize: 13, color: colors.secondaryLabel }}>
+                AI 辨識中…
+              </Text>
+            </View>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={retryIdentify}
+              hitSlop={8}
+            >
+              <Text
+                style={{ fontSize: 13, color: colors.brand, fontWeight: "600" }}
+              >
+                重新辨識
+              </Text>
+            </Pressable>
+          )}
+        </View>
         <TextInput
           value={species}
-          onChangeText={setSpecies}
+          onChangeText={(text) => {
+            userEditedSpeciesRef.current = true;
+            setSpecies(text);
+          }}
           placeholder="例如：黑鯛"
           placeholderTextColor={colors.tertiaryLabel}
           autoCapitalize="none"
           autoCorrect={false}
+          editable={!saving}
           style={{
             borderWidth: 1,
             borderColor: colors.separator,
@@ -146,6 +252,13 @@ export default function CatchReviewScreen() {
             color: colors.label,
           }}
         />
+        {identifyHint ? (
+          <Text
+            style={{ fontSize: 13, lineHeight: 18, color: colors.secondaryLabel }}
+          >
+            {identifyHint}
+          </Text>
+        ) : null}
       </View>
 
       <View style={{ gap: 8 }}>
@@ -159,6 +272,7 @@ export default function CatchReviewScreen() {
           placeholderTextColor={colors.tertiaryLabel}
           multiline
           textAlignVertical="top"
+          editable={!saving}
           style={{
             borderWidth: 1,
             borderColor: colors.separator,
@@ -176,6 +290,7 @@ export default function CatchReviewScreen() {
       <PrimaryButton
         label="儲存到圖鑑"
         loading={saving}
+        disabled={identifying}
         onPress={() => {
           void saveCatch();
         }}

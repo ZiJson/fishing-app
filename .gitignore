@@ -29,7 +29,8 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
+# local env files (API keys — use .env.example as the template)
+.env
 .env*.local
 
 # typescript
