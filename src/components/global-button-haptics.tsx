@@ -1,5 +1,5 @@
-import { IS_DOM } from "expo/dom";
-import { useEffect } from "react";
+import { IS_DOM } from 'expo/dom';
+import { useEffect } from 'react';
 
 // Function to determine the size scale based on button dimensions
 function getSizeScale(button: HTMLButtonElement) {
@@ -17,25 +17,27 @@ function getSizeScale(button: HTMLButtonElement) {
   }
 }
 
-export const useGlobalButtonHaptics = !IS_DOM ? () => null : (haptics?: (size: number) => void) => {
-  useEffect(() => {
-    if (!haptics) return;
+export const useGlobalButtonHaptics = !IS_DOM
+  ? () => null
+  : (haptics?: (size: number) => void) => {
+      useEffect(() => {
+        if (!haptics) return;
 
-    const listener = (event: TouchEvent) => {
-      // Check if the clicked element is a button
-      if ((event.target as HTMLElement)?.tagName === "BUTTON") {
-        haptics(getSizeScale(event.target as HTMLButtonElement));
-      }
+        const listener = (event: TouchEvent) => {
+          // Check if the clicked element is a button
+          if ((event.target as HTMLElement)?.tagName === 'BUTTON') {
+            haptics(getSizeScale(event.target as HTMLButtonElement));
+          }
+        };
+        // Global event listener for clicks
+        // document.addEventListener("click", listener);
+        // Global event listener for touch start
+        document.addEventListener('touchstart', listener);
+
+        return () => {
+          document.removeEventListener('touchstart', listener);
+        };
+      }, [haptics]);
+
+      return null;
     };
-    // Global event listener for clicks
-    // document.addEventListener("click", listener);
-    // Global event listener for touch start
-    document.addEventListener("touchstart", listener);
-
-    return () => {
-      document.removeEventListener("touchstart", listener);
-    };
-  }, [haptics]);
-
-  return null;
-}

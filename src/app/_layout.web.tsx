@@ -1,11 +1,11 @@
 // Web layout: keep a light shell while native tabs drive the mobile MVP.
-import "../global.css";
+import '../global.css';
 
-import { AfterHydration } from "@/components/after-hydration";
-import { DatabaseProvider } from "@/components/database-provider";
-import { ShadLayoutFull } from "@/components/dom/shad-layout";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Slot } from "expo-router";
+import { AfterHydration } from '@/components/after-hydration';
+import { DatabaseProvider } from '@/components/database-provider';
+import { ShadLayoutFull } from '@/components/dom/shad-layout';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Slot } from 'expo-router';
 
 function WebShellFallback() {
   return (

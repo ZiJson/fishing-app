@@ -12,14 +12,14 @@
 
 The catch review screen uploads the photo to **our** API route. The server calls xAI; the app never holds `XAI_API_KEY`.
 
-| Item | Value |
-| --- | --- |
-| App route | `POST /api/identify-species` (`src/app/api/identify-species+api.ts`) |
-| Upstream | `POST https://api.x.ai/v1/chat/completions` |
-| Model | `grok-4.7` (vision-capable) |
-| Docs | [API Routes](https://docs.expo.dev/router/reference/api-routes/), [Chat Completions](https://docs.x.ai/developers/model-capabilities/legacy/chat-completions) |
-| Client | `src/services/speciesId.ts` |
-| Server | `src/server/identifySpeciesWithGrok.ts` |
+| Item      | Value                                                                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App route | `POST /api/identify-species` (`src/app/api/identify-species+api.ts`)                                                                                          |
+| Upstream  | `POST https://api.x.ai/v1/chat/completions`                                                                                                                   |
+| Model     | `grok-4.7` (vision-capable)                                                                                                                                   |
+| Docs      | [API Routes](https://docs.expo.dev/router/reference/api-routes/), [Chat Completions](https://docs.x.ai/developers/model-capabilities/legacy/chat-completions) |
+| Client    | `src/services/speciesId.ts`                                                                                                                                   |
+| Server    | `src/server/identifySpeciesWithGrok.ts`                                                                                                                       |
 
 Request body: `{ "imageDataUrl": "data:image/jpeg;base64,..." }`  
 Success JSON: `{ commonName, scientificName, confidenceNote, displayName }`
@@ -30,12 +30,12 @@ Missing key, network errors, or unclear photos fall back to manual species entry
 
 ### Env vars
 
-| Variable | Where | Purpose |
-| --- | --- | --- |
-| `XAI_API_KEY` | **Server only** (`.env`, never `EXPO_PUBLIC_`) | Auth to xAI from the API route |
-| `API_AUTH_TOKEN` | **Server only** (`.env`, never `EXPO_PUBLIC_`) | Bearer secret checked by `src/app/+middleware.ts` for all `/api/*` |
-| `EXPO_PUBLIC_API_AUTH_TOKEN` | Client | Must match `API_AUTH_TOKEN`; sent as `Authorization: Bearer …` |
-| `EXPO_PUBLIC_API_URL` | Client | Absolute base URL for native/device (e.g. `http://192.168.1.10:8081`). Optional on web / when relative fetch works |
+| Variable                     | Where                                          | Purpose                                                                                                            |
+| ---------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `XAI_API_KEY`                | **Server only** (`.env`, never `EXPO_PUBLIC_`) | Auth to xAI from the API route                                                                                     |
+| `API_AUTH_TOKEN`             | **Server only** (`.env`, never `EXPO_PUBLIC_`) | Bearer secret checked by `src/app/+middleware.ts` for all `/api/*`                                                 |
+| `EXPO_PUBLIC_API_AUTH_TOKEN` | Client                                         | Must match `API_AUTH_TOKEN`; sent as `Authorization: Bearer …`                                                     |
+| `EXPO_PUBLIC_API_URL`        | Client                                         | Absolute base URL for native/device (e.g. `http://192.168.1.10:8081`). Optional on web / when relative fetch works |
 
 ```sh
 cp .env.example .env

@@ -1,6 +1,6 @@
-import { EmptyState } from "@/components/empty-state";
-import { colors } from "@/theme/colors";
-import { ScrollView, useColorScheme } from "react-native";
+import { EmptyState } from '@/components/empty-state';
+import { colors } from '@/theme/colors';
+import { ScrollView, useColorScheme } from 'react-native';
 
 export default function AquariumScreen() {
   useColorScheme();

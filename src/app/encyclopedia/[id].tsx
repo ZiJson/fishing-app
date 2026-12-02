@@ -1,27 +1,21 @@
-import { EmptyState } from "@/components/empty-state";
-import { getCatchById } from "@/data/catches";
-import type { CatchRecord } from "@/data/types";
-import { colors } from "@/theme/colors";
-import { Image } from "expo-image";
-import { Stack, useLocalSearchParams } from "expo-router";
-import { useSQLiteContext } from "expo-sqlite";
-import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  ScrollView,
-  Text,
-  View,
-  useColorScheme,
-} from "react-native";
+import { EmptyState } from '@/components/empty-state';
+import { getCatchById } from '@/data/catches';
+import type { CatchRecord } from '@/data/types';
+import { colors } from '@/theme/colors';
+import { Image } from 'expo-image';
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, Text, View, useColorScheme } from 'react-native';
 
 function formatCatchDate(iso: string): string {
   try {
-    return new Intl.DateTimeFormat("zh-TW", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
+    return new Intl.DateTimeFormat('zh-TW', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
     }).format(new Date(iso));
   } catch {
     return iso;
@@ -41,7 +35,7 @@ export default function EncyclopediaDetailScreen() {
 
     async function load() {
       if (!id) {
-        setError("找不到這筆漁獲");
+        setError('找不到這筆漁獲');
         setLoading(false);
         return;
       }
@@ -50,12 +44,12 @@ export default function EncyclopediaDetailScreen() {
         if (!cancelled) {
           setRecord(row);
           if (!row) {
-            setError("這筆紀錄不存在或已被刪除");
+            setError('這筆紀錄不存在或已被刪除');
           }
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "無法載入詳情");
+          setError(err instanceof Error ? err.message : '無法載入詳情');
         }
       } finally {
         if (!cancelled) {
@@ -75,8 +69,8 @@ export default function EncyclopediaDetailScreen() {
       <View
         style={{
           flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
+          alignItems: 'center',
+          justifyContent: 'center',
           backgroundColor: colors.systemBackground,
         }}
       >
@@ -86,7 +80,7 @@ export default function EncyclopediaDetailScreen() {
   }
 
   if (error || !record) {
-    return <EmptyState title="找不到紀錄" message={error ?? "請返回圖鑑重試"} />;
+    return <EmptyState title="找不到紀錄" message={error ?? '請返回圖鑑重試'} />;
   }
 
   return (
@@ -99,17 +93,14 @@ export default function EncyclopediaDetailScreen() {
       >
         <Image
           source={{ uri: record.photoUri }}
-          style={{ width: "100%", aspectRatio: 1, backgroundColor: colors.brandMuted }}
+          style={{ width: '100%', aspectRatio: 1, backgroundColor: colors.brandMuted }}
           contentFit="cover"
           transition={200}
         />
         <View style={{ padding: 20, gap: 16 }}>
           <View style={{ gap: 4 }}>
             <Text style={{ fontSize: 13, color: colors.secondaryLabel }}>魚種</Text>
-            <Text
-              selectable
-              style={{ fontSize: 28, fontWeight: "700", color: colors.label }}
-            >
+            <Text selectable style={{ fontSize: 28, fontWeight: '700', color: colors.label }}>
               {record.species}
             </Text>
           </View>
@@ -124,10 +115,7 @@ export default function EncyclopediaDetailScreen() {
           {record.notes ? (
             <View style={{ gap: 4 }}>
               <Text style={{ fontSize: 13, color: colors.secondaryLabel }}>備註</Text>
-              <Text
-                selectable
-                style={{ fontSize: 17, lineHeight: 24, color: colors.label }}
-              >
+              <Text selectable style={{ fontSize: 17, lineHeight: 24, color: colors.label }}>
                 {record.notes}
               </Text>
             </View>
