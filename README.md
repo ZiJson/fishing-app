@@ -4,7 +4,7 @@
 
 ## Tabs
 
-- **魚缸** — placeholder（虛擬魚缸後續再做）
+- **魚缸** — 虛擬魚缸：以漁獲照片為 sprite，Reanimated 水平游動／邊緣轉向／垂直漂移
 - **圖鑑** — 讀取 SQLite 中的漁獲列表／詳情
 - **紀錄** — 相機或相簿 → 伺服器端 Grok 視覺辨識建議魚種 → 確認 → `expo-file-system` + `expo-sqlite`
 
