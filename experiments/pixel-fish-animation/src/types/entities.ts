@@ -52,3 +52,22 @@ export type AquariumEntity = {
 };
 
 export type LabAnimationName = "idle" | "swim" | "turn";
+
+export type LabSampleId = "teal" | "bass";
+
+export type LabResolutionId = "32x16" | "48x24" | "64x32" | "96x48";
+
+export type LabResolution = {
+  id: LabResolutionId;
+  frameWidth: number;
+  frameHeight: number;
+  label: string;
+};
+
+/** Catalog entry: one fish sample with a sprite sheet per resolution. */
+export type FishSample = {
+  id: LabSampleId;
+  name: string;
+  description: string;
+  sprites: Record<LabResolutionId, FishSprite>;
+};

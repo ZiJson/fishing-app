@@ -1,9 +1,18 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { LAB_FPS_OPTIONS, LAB_SCALE_OPTIONS } from "@/data/fish-sheet";
-import type { LabAnimationName } from "@/types/entities";
+import {
+  fishSamples,
+  LAB_FPS_OPTIONS,
+  LAB_RESOLUTIONS,
+  LAB_SCALE_OPTIONS,
+} from "@/data/fish-sheet";
+import type { LabAnimationName, LabResolutionId, LabSampleId } from "@/types/entities";
 
 type Props = {
+  sample: LabSampleId;
+  onSampleChange: (id: LabSampleId) => void;
+  resolution: LabResolutionId;
+  onResolutionChange: (id: LabResolutionId) => void;
   animation: LabAnimationName;
   onAnimationChange: (name: LabAnimationName) => void;
   fps: number;
@@ -44,6 +53,10 @@ function Chip({
 }
 
 export function LabControls({
+  sample,
+  onSampleChange,
+  resolution,
+  onResolutionChange,
   animation,
   onAnimationChange,
   fps,
@@ -57,6 +70,30 @@ export function LabControls({
 }: Props) {
   return (
     <View style={styles.root}>
+      <Text style={styles.section}>Fish sample</Text>
+      <View style={styles.row}>
+        {fishSamples.map((s) => (
+          <Chip
+            key={s.id}
+            label={s.id === "bass" ? "Bass 大嘴黑鱸" : "Teal"}
+            selected={sample === s.id}
+            onPress={() => onSampleChange(s.id)}
+          />
+        ))}
+      </View>
+
+      <Text style={styles.section}>Resolution</Text>
+      <View style={styles.row}>
+        {LAB_RESOLUTIONS.map((r) => (
+          <Chip
+            key={r.id}
+            label={r.label}
+            selected={resolution === r.id}
+            onPress={() => onResolutionChange(r.id)}
+          />
+        ))}
+      </View>
+
       <Text style={styles.section}>Animation</Text>
       <View style={styles.row}>
         {ANIMS.map((a) => (

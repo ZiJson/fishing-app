@@ -1,20 +1,30 @@
 import { useCallback, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { LabControls } from "@/components/lab-controls";
 import { SpritePlayer } from "@/components/sprite-player";
-import { clipsById, fictionalFishSprite } from "@/data/fish-sheet";
+import {
+  clipsById,
+  DEFAULT_RESOLUTION,
+  DEFAULT_SAMPLE,
+  getSprite,
+  samplesById,
+} from "@/data/fish-sheet";
 import { useSpriteAnimation } from "@/hooks/use-sprite-animation";
-import type { LabAnimationName } from "@/types/entities";
+import type { LabAnimationName, LabResolutionId, LabSampleId } from "@/types/entities";
 
 export function LabScreen() {
+  const [sample, setSample] = useState<LabSampleId>(DEFAULT_SAMPLE);
+  const [resolution, setResolution] = useState<LabResolutionId>(DEFAULT_RESOLUTION);
   const [animation, setAnimation] = useState<LabAnimationName>("swim");
   const [fps, setFps] = useState(10);
   const [scale, setScale] = useState(8);
   const [playing, setPlaying] = useState(true);
 
   const clip = clipsById[animation];
+  const sprite = getSprite(sample, resolution);
+  const sampleMeta = samplesById[sample];
 
   const { localFrame, sheetFrame, restart } = useSpriteAnimation({
     clip,
@@ -27,43 +37,82 @@ export function LabScreen() {
     setPlaying(true);
   }, []);
 
+  const onSampleChange = useCallback((id: LabSampleId) => {
+    setSample(id);
+    setPlaying(true);
+  }, []);
+
+  const onResolutionChange = useCallback((id: LabResolutionId) => {
+    setResolution(id);
+    // Drop scale a bit at larger canvases so the stage still fits on phone.
+    if (id === "96x48") setScale((s) => Math.min(s, 4));
+    else if (id === "64x32") setScale((s) => Math.min(s, 6));
+    setPlaying(true);
+  }, []);
+
   const frameLabel = useMemo(
     () =>
-      `${clip.name} · local ${localFrame + 1}/${clip.frameCount} · sheet #${sheetFrame} · ${fps} fps · ${scale}×`,
-    [clip.name, clip.frameCount, localFrame, sheetFrame, fps, scale],
+      `${sampleMeta.name} · ${sprite.frameWidth}×${sprite.frameHeight} · ${clip.name} · local ${localFrame + 1}/${clip.frameCount} · sheet #${sheetFrame} · ${fps} fps · ${scale}×`,
+    [
+      sampleMeta.name,
+      sprite.frameWidth,
+      sprite.frameHeight,
+      clip.name,
+      clip.frameCount,
+      localFrame,
+      sheetFrame,
+      fps,
+      scale,
+    ],
   );
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Text style={styles.brand}>Pixel Fish Lab</Text>
-        <Text style={styles.sub}>Idle / Swim / Turn · nearest-neighbor playground</Text>
-      </View>
-
-      <View style={styles.stage}>
-        <View style={styles.water}>
-          <SpritePlayer sprite={fictionalFishSprite} sheetFrame={sheetFrame} scale={scale} />
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <View style={styles.header}>
+          <Text style={styles.brand}>Pixel Fish Lab</Text>
+          <Text style={styles.sub}>
+            Samples × resolutions · Idle / Swim / Turn · nearest-neighbor
+          </Text>
         </View>
-        <Text style={styles.hint}>48×24 canvas · body ~30×10 · sheet 720×24</Text>
-      </View>
 
-      <View style={styles.controls}>
-        <LabControls
-          animation={animation}
-          onAnimationChange={onAnimationChange}
-          fps={fps}
-          onFpsChange={setFps}
-          scale={scale}
-          onScaleChange={setScale}
-          playing={playing}
-          onPlayPause={() => setPlaying((p) => !p)}
-          onRestart={() => {
-            restart();
-            setPlaying(true);
-          }}
-          frameLabel={frameLabel}
-        />
-      </View>
+        <View style={styles.stage}>
+          <View style={styles.water}>
+            <SpritePlayer
+              key={`${sample}-${resolution}`}
+              sprite={sprite}
+              sheetFrame={sheetFrame}
+              scale={scale}
+            />
+          </View>
+          <Text style={styles.hint}>
+            {sampleMeta.description} · canvas {sprite.frameWidth}×{sprite.frameHeight} · sheet{" "}
+            {sprite.frameWidth * sprite.frameCount}×{sprite.frameHeight}
+          </Text>
+        </View>
+
+        <View style={styles.controls}>
+          <LabControls
+            sample={sample}
+            onSampleChange={onSampleChange}
+            resolution={resolution}
+            onResolutionChange={onResolutionChange}
+            animation={animation}
+            onAnimationChange={onAnimationChange}
+            fps={fps}
+            onFpsChange={setFps}
+            scale={scale}
+            onScaleChange={setScale}
+            playing={playing}
+            onPlayPause={() => setPlaying((p) => !p)}
+            onRestart={() => {
+              restart();
+              setPlaying(true);
+            }}
+            frameLabel={frameLabel}
+          />
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -72,6 +121,9 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: "#e7f3f1",
+  },
+  scroll: {
+    paddingBottom: 32,
   },
   header: {
     paddingHorizontal: 20,
@@ -91,13 +143,13 @@ const styles = StyleSheet.create({
   },
   stage: {
     alignItems: "center",
-    paddingVertical: 28,
+    paddingVertical: 20,
     gap: 12,
   },
   water: {
     width: "100%",
-    maxWidth: 640,
-    minHeight: 320,
+    maxWidth: 720,
+    minHeight: 280,
     paddingVertical: 24,
     paddingHorizontal: 16,
     alignItems: "center",
@@ -110,11 +162,11 @@ const styles = StyleSheet.create({
   hint: {
     fontSize: 12,
     color: "#5a787a",
+    textAlign: "center",
+    paddingHorizontal: 16,
   },
   controls: {
-    flex: 1,
     paddingHorizontal: 20,
-    paddingBottom: 24,
     alignItems: "center",
   },
 });

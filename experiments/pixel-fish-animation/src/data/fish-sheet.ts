@@ -1,26 +1,83 @@
-import type { AnimationClip, FishSprite } from "@/types/entities";
+import type {
+  AnimationClip,
+  FishSample,
+  FishSprite,
+  LabResolution,
+  LabResolutionId,
+  LabSampleId,
+} from "@/types/entities";
 
 /**
- * Sprite sheet: assets/fish.png
- * Layout: single row, 15 frames × 48×24 px = 720×24
- *
- * Frame map:
+ * Shared clip map for every sample × resolution sheet.
+ * Layout: single row, 15 frames
  *   0–3   Idle  (4)
  *   4–9   Swim  (6)
  *   10–14 Turn  (5)  right → SE → front → SW → left
  */
 
-export const FRAME_WIDTH = 48;
-export const FRAME_HEIGHT = 24;
 export const SHEET_FRAME_COUNT = 15;
 
-export const fictionalFishSprite: FishSprite = {
-  id: "fictional-teal-fish",
-  sheet: require("../../assets/fish.png"),
-  frameWidth: FRAME_WIDTH,
-  frameHeight: FRAME_HEIGHT,
-  frameCount: SHEET_FRAME_COUNT,
+export const LAB_RESOLUTIONS: LabResolution[] = [
+  { id: "32x16", frameWidth: 32, frameHeight: 16, label: "32×16" },
+  { id: "48x24", frameWidth: 48, frameHeight: 24, label: "48×24" },
+  { id: "64x32", frameWidth: 64, frameHeight: 32, label: "64×32" },
+  { id: "96x48", frameWidth: 96, frameHeight: 48, label: "96×48" },
+];
+
+export const DEFAULT_RESOLUTION: LabResolutionId = "48x24";
+export const DEFAULT_SAMPLE: LabSampleId = "teal";
+
+function sprite(
+  id: string,
+  sheet: number,
+  frameWidth: number,
+  frameHeight: number,
+): FishSprite {
+  return {
+    id,
+    sheet,
+    frameWidth,
+    frameHeight,
+    frameCount: SHEET_FRAME_COUNT,
+  };
+}
+
+const tealSprites: Record<LabResolutionId, FishSprite> = {
+  "32x16": sprite("teal-32x16", require("../../assets/teal/fish-32x16.png"), 32, 16),
+  "48x24": sprite("teal-48x24", require("../../assets/teal/fish-48x24.png"), 48, 24),
+  "64x32": sprite("teal-64x32", require("../../assets/teal/fish-64x32.png"), 64, 32),
+  "96x48": sprite("teal-96x48", require("../../assets/teal/fish-96x48.png"), 96, 48),
 };
+
+const bassSprites: Record<LabResolutionId, FishSprite> = {
+  "32x16": sprite("bass-32x16", require("../../assets/bass/fish-32x16.png"), 32, 16),
+  "48x24": sprite("bass-48x24", require("../../assets/bass/fish-48x24.png"), 48, 24),
+  "64x32": sprite("bass-64x32", require("../../assets/bass/fish-64x32.png"), 64, 32),
+  "96x48": sprite("bass-96x48", require("../../assets/bass/fish-96x48.png"), 96, 48),
+};
+
+export const fishSamples: FishSample[] = [
+  {
+    id: "teal",
+    name: "Teal (placeholder)",
+    description: "Original fictional fish — simple teal body",
+    sprites: tealSprites,
+  },
+  {
+    id: "bass",
+    name: "Largemouth bass",
+    description: "大嘴黑鱸 — mottling, big jaw, dual dorsal",
+    sprites: bassSprites,
+  },
+];
+
+export const samplesById: Record<LabSampleId, FishSample> = {
+  teal: fishSamples[0],
+  bass: fishSamples[1],
+};
+
+/** @deprecated Prefer samplesById + resolution; kept for older imports. */
+export const fictionalFishSprite = tealSprites["48x24"];
 
 export const idleClip: AnimationClip = {
   id: "idle",
@@ -48,7 +105,6 @@ export const turnClip: AnimationClip = {
   frameCount: 5,
   fps: 8,
   loop: false,
-  // Example of future per-frame timing hook (even durations for now)
   frameDuration: [120, 120, 140, 120, 120],
 };
 
@@ -60,3 +116,7 @@ export const clipsById: Record<string, AnimationClip> = {
 
 export const LAB_FPS_OPTIONS = [6, 8, 10, 12] as const;
 export const LAB_SCALE_OPTIONS = [4, 6, 8, 12] as const;
+
+export function getSprite(sampleId: LabSampleId, resolutionId: LabResolutionId): FishSprite {
+  return samplesById[sampleId].sprites[resolutionId];
+}
