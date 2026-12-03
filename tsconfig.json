@@ -17,6 +17,7 @@
     "ios",
     ".agents",
     ".claude",
-    ".cursor"
+    ".cursor",
+    "experiments"
   ]
 }

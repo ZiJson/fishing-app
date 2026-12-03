@@ -1,0 +1,54 @@
+/**
+ * Lightweight domain concepts for the pixel-fish pipeline.
+ * Intentionally plain types — no Redux / Zustand / DB.
+ * Future AI fish can drop in a new FishSprite + AnimationClip set.
+ */
+
+/** One visual asset: sheet + frame geometry. */
+export type FishSprite = {
+  id: string;
+  /** require(...) or remote URI for the sheet image */
+  sheet: number;
+  frameWidth: number;
+  frameHeight: number;
+  /** total frames laid out left-to-right in a single row */
+  frameCount: number;
+};
+
+/** Named clip on a sprite sheet (indices into the sheet). */
+export type AnimationClip = {
+  id: string;
+  name: string;
+  /** inclusive start frame index on the sheet */
+  startFrame: number;
+  /** number of frames in this clip */
+  frameCount: number;
+  /** default playback rate (frames per second) */
+  fps: number;
+  /**
+   * Optional per-frame duration override (ms).
+   * When set and length matches frameCount, wins over fps for that frame.
+   */
+  frameDuration?: number[];
+  loop: boolean;
+};
+
+/** A fish instance using a sprite + current clip. */
+export type FishEntity = {
+  id: string;
+  spriteId: string;
+  animationId: string;
+  /** display scale multiplier (integer preferred for crisp pixels) */
+  scale: number;
+  facing: "left" | "right";
+};
+
+/** Optional aquarium slot — reserved for later multi-fish scenes. */
+export type AquariumEntity = {
+  id: string;
+  fishIds: string[];
+  width: number;
+  height: number;
+};
+
+export type LabAnimationName = "idle" | "swim" | "turn";
