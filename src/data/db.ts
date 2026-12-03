@@ -1,4 +1,4 @@
-import type { SQLiteDatabase } from "expo-sqlite";
+import type { SQLiteDatabase } from 'expo-sqlite';
 
 const SCHEMA_VERSION = 1;
 
@@ -7,16 +7,14 @@ const SCHEMA_VERSION = 1;
  * Mount via SQLiteProvider `onInit`.
  */
 export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
-  await db.execAsync("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+  await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
 
-  const version = await db.getFirstAsync<{ user_version: number }>(
-    "PRAGMA user_version",
-  );
+  const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   if (version === null) {
-    throw new Error("Could not read the database schema version");
+    throw new Error('Could not read the database schema version');
   }
   if (version.user_version > SCHEMA_VERSION) {
-    throw new Error("Database schema is newer than this app supports");
+    throw new Error('Database schema is newer than this app supports');
   }
   if (version.user_version === SCHEMA_VERSION) {
     return;

@@ -1,6 +1,6 @@
-import { Directory, File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from 'expo-file-system';
 
-const CATCH_DIR_NAME = "catches";
+const CATCH_DIR_NAME = 'catches';
 
 function getCatchDirectory(): Directory {
   return new Directory(Paths.document, CATCH_DIR_NAME);
@@ -16,22 +16,19 @@ export function ensureCatchPhotoDirectory(): Directory {
 }
 
 function extensionFromUri(uri: string): string {
-  const bare = uri.split("?")[0] ?? uri;
+  const bare = uri.split('?')[0] ?? uri;
   const match = bare.match(/\.([a-zA-Z0-9]+)$/);
   if (match?.[1]) {
     return match[1].toLowerCase();
   }
-  return "jpg";
+  return 'jpg';
 }
 
 /**
  * Copy a temporary camera/library URI into the app document directory.
  * Returns the durable file URI to store in SQLite.
  */
-export async function persistCatchPhoto(
-  sourceUri: string,
-  catchId: string,
-): Promise<string> {
+export async function persistCatchPhoto(sourceUri: string, catchId: string): Promise<string> {
   const dir = ensureCatchPhotoDirectory();
   const ext = extensionFromUri(sourceUri);
   const destination = new File(dir, `${catchId}.${ext}`);

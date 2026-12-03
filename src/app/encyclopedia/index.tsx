@@ -1,25 +1,18 @@
-import { EmptyState } from "@/components/empty-state";
-import { useCatches } from "@/hooks/use-catches";
-import { colors } from "@/theme/colors";
-import { Image } from "expo-image";
-import { Link } from "expo-router";
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  Text,
-  View,
-  useColorScheme,
-} from "react-native";
+import { EmptyState } from '@/components/empty-state';
+import { useCatches } from '@/hooks/use-catches';
+import { colors } from '@/theme/colors';
+import { Image } from 'expo-image';
+import { Link } from 'expo-router';
+import { ActivityIndicator, FlatList, Pressable, Text, View, useColorScheme } from 'react-native';
 
 function formatCatchDate(iso: string): string {
   try {
-    return new Intl.DateTimeFormat("zh-TW", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
+    return new Intl.DateTimeFormat('zh-TW', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
     }).format(new Date(iso));
   } catch {
     return iso;
@@ -35,8 +28,8 @@ export default function EncyclopediaScreen() {
       <View
         style={{
           flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
+          alignItems: 'center',
+          justifyContent: 'center',
           backgroundColor: colors.systemBackground,
         }}
       >
@@ -46,9 +39,7 @@ export default function EncyclopediaScreen() {
   }
 
   if (error) {
-    return (
-      <EmptyState title="載入失敗" message={error} />
-    );
+    return <EmptyState title="載入失敗" message={error} />;
   }
 
   if (catches.length === 0) {
@@ -73,7 +64,7 @@ export default function EncyclopediaScreen() {
         <Link href={`/encyclopedia/${item.id}`} asChild>
           <Pressable
             style={({ pressed }) => ({
-              flexDirection: "row",
+              flexDirection: 'row',
               gap: 14,
               padding: 12,
               borderRadius: 14,
@@ -87,28 +78,22 @@ export default function EncyclopediaScreen() {
               contentFit="cover"
               transition={150}
             />
-            <View style={{ flex: 1, justifyContent: "center", gap: 4 }}>
+            <View style={{ flex: 1, justifyContent: 'center', gap: 4 }}>
               <Text
                 style={{
                   fontSize: 17,
-                  fontWeight: "600",
+                  fontWeight: '600',
                   color: colors.label,
                 }}
                 numberOfLines={1}
               >
                 {item.species}
               </Text>
-              <Text
-                style={{ fontSize: 14, color: colors.secondaryLabel }}
-                numberOfLines={1}
-              >
+              <Text style={{ fontSize: 14, color: colors.secondaryLabel }} numberOfLines={1}>
                 {formatCatchDate(item.createdAt)}
               </Text>
               {item.notes ? (
-                <Text
-                  style={{ fontSize: 14, color: colors.tertiaryLabel }}
-                  numberOfLines={1}
-                >
+                <Text style={{ fontSize: 14, color: colors.tertiaryLabel }} numberOfLines={1}>
                   {item.notes}
                 </Text>
               ) : null}

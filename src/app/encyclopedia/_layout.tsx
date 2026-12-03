@@ -1,6 +1,6 @@
-import { Stack } from "expo-router";
-import { StatusBar } from "expo-status-bar";
-import { Platform } from "react-native";
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { Platform } from 'react-native';
 
 export default function EncyclopediaLayout() {
   return (
@@ -8,16 +8,16 @@ export default function EncyclopediaLayout() {
       <Stack
         screenOptions={{
           headerShadowVisible: false,
-          headerBackButtonDisplayMode: "minimal",
+          headerBackButtonDisplayMode: 'minimal',
           ...Platform.select({
             ios: {
               headerTransparent: true,
               headerLargeTitleShadowVisible: false,
-              headerLargeStyle: { backgroundColor: "transparent" },
-              headerBlurEffect: "none",
+              headerLargeStyle: { backgroundColor: 'transparent' },
+              headerBlurEffect: 'none',
             },
             default: {
-              headerStyle: { backgroundColor: "#FFFFFF" },
+              headerStyle: { backgroundColor: '#FFFFFF' },
             },
           }),
         }}
@@ -25,14 +25,14 @@ export default function EncyclopediaLayout() {
         <Stack.Screen
           name="index"
           options={{
-            title: "圖鑑",
-            ...(Platform.OS === "ios" ? { headerLargeTitle: true } : {}),
+            title: '圖鑑',
+            ...(Platform.OS === 'ios' ? { headerLargeTitle: true } : {}),
           }}
         />
         <Stack.Screen
           name="[id]"
           options={{
-            title: "漁獲詳情",
+            title: '漁獲詳情',
           }}
         />
       </Stack>

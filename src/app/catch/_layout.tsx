@@ -1,6 +1,6 @@
-import { Stack } from "expo-router";
-import { StatusBar } from "expo-status-bar";
-import { Platform } from "react-native";
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { Platform } from 'react-native';
 
 export default function CatchLayout() {
   return (
@@ -8,16 +8,16 @@ export default function CatchLayout() {
       <Stack
         screenOptions={{
           headerShadowVisible: false,
-          headerBackButtonDisplayMode: "minimal",
+          headerBackButtonDisplayMode: 'minimal',
           ...Platform.select({
             ios: {
               headerTransparent: true,
               headerLargeTitleShadowVisible: false,
-              headerLargeStyle: { backgroundColor: "transparent" },
-              headerBlurEffect: "none",
+              headerLargeStyle: { backgroundColor: 'transparent' },
+              headerBlurEffect: 'none',
             },
             default: {
-              headerStyle: { backgroundColor: "#FFFFFF" },
+              headerStyle: { backgroundColor: '#FFFFFF' },
             },
           }),
         }}
@@ -25,15 +25,15 @@ export default function CatchLayout() {
         <Stack.Screen
           name="index"
           options={{
-            title: "紀錄",
-            ...(Platform.OS === "ios" ? { headerLargeTitle: true } : {}),
+            title: '紀錄',
+            ...(Platform.OS === 'ios' ? { headerLargeTitle: true } : {}),
           }}
         />
         <Stack.Screen
           name="review"
           options={{
-            title: "確認漁獲",
-            presentation: "modal",
+            title: '確認漁獲',
+            presentation: 'modal',
           }}
         />
       </Stack>

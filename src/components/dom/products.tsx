@@ -1,9 +1,9 @@
-"use dom";
+'use dom';
 
-import { ChevronLeft, PlusCircle, Upload } from "lucide-react";
+import { ChevronLeft, PlusCircle, Upload } from 'lucide-react';
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
@@ -11,17 +11,17 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from '@/components/ui/card';
 
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from '@/components/ui/select';
 import {
   Table,
   TableBody,
@@ -29,19 +29,17 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import ShadLayout from "./shad-layout";
-import { useGlobalButtonHaptics } from "../global-button-haptics";
+} from '@/components/ui/table';
+import { Textarea } from '@/components/ui/textarea';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import ShadLayout from './shad-layout';
+import { useGlobalButtonHaptics } from '../global-button-haptics';
 
 export default function ProductsRoute({
   onButtonClick,
 }: {
-  dom?: import("expo/dom").DOMProps;
-  ref?: import("react").RefObject<
-    import("react-native-webview").WebView | null
-  >;
+  dom?: import('expo/dom').DOMProps;
+  ref?: import('react').RefObject<import('react-native-webview').WebView | null>;
   onButtonClick: (size: number) => Promise<void>;
 }) {
   useGlobalButtonHaptics(onButtonClick);
@@ -83,9 +81,7 @@ function ProductContents() {
           <Card>
             <CardHeader>
               <CardTitle>Product Details</CardTitle>
-              <CardDescription>
-                Lipsum dolor sit amet, consectetur adipiscing elit
-              </CardDescription>
+              <CardDescription>Lipsum dolor sit amet, consectetur adipiscing elit</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid gap-6">
@@ -112,9 +108,7 @@ function ProductContents() {
           <Card>
             <CardHeader>
               <CardTitle>Stock</CardTitle>
-              <CardDescription>
-                Lipsum dolor sit amet, consectetur adipiscing elit
-              </CardDescription>
+              <CardDescription>Lipsum dolor sit amet, consectetur adipiscing elit</CardDescription>
             </CardHeader>
             <CardContent>
               <Table>
@@ -142,11 +136,7 @@ function ProductContents() {
                       <Input id="price-1" type="number" defaultValue="99.99" />
                     </TableCell>
                     <TableCell>
-                      <ToggleGroup
-                        type="single"
-                        defaultValue="s"
-                        variant="outline"
-                      >
+                      <ToggleGroup type="single" defaultValue="s" variant="outline">
                         <ToggleGroupItem value="s">S</ToggleGroupItem>
                         <ToggleGroupItem value="m">M</ToggleGroupItem>
                         <ToggleGroupItem value="l">L</ToggleGroupItem>
@@ -168,11 +158,7 @@ function ProductContents() {
                       <Input id="price-2" type="number" defaultValue="99.99" />
                     </TableCell>
                     <TableCell>
-                      <ToggleGroup
-                        type="single"
-                        defaultValue="m"
-                        variant="outline"
-                      >
+                      <ToggleGroup type="single" defaultValue="m" variant="outline">
                         <ToggleGroupItem value="s">S</ToggleGroupItem>
                         <ToggleGroupItem value="m">M</ToggleGroupItem>
                         <ToggleGroupItem value="l">L</ToggleGroupItem>
@@ -194,11 +180,7 @@ function ProductContents() {
                       <Input id="price-3" type="number" defaultValue="99.99" />
                     </TableCell>
                     <TableCell>
-                      <ToggleGroup
-                        type="single"
-                        defaultValue="s"
-                        variant="outline"
-                      >
+                      <ToggleGroup type="single" defaultValue="s" variant="outline">
                         <ToggleGroupItem value="s">S</ToggleGroupItem>
                         <ToggleGroupItem value="m">M</ToggleGroupItem>
                         <ToggleGroupItem value="l">L</ToggleGroupItem>
@@ -237,10 +219,7 @@ function ProductContents() {
                 <div className="grid gap-3">
                   <Label htmlFor="subcategory">Subcategory (optional)</Label>
                   <Select>
-                    <SelectTrigger
-                      id="subcategory"
-                      aria-label="Select subcategory"
-                    >
+                    <SelectTrigger id="subcategory" aria-label="Select subcategory">
                       <SelectValue placeholder="Select subcategory" />
                     </SelectTrigger>
                     <SelectContent>
@@ -280,9 +259,7 @@ function ProductContents() {
           <Card className="overflow-hidden">
             <CardHeader>
               <CardTitle>Product Images</CardTitle>
-              <CardDescription>
-                Lipsum dolor sit amet, consectetur adipiscing elit
-              </CardDescription>
+              <CardDescription>Lipsum dolor sit amet, consectetur adipiscing elit</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid gap-2">
@@ -290,7 +267,7 @@ function ProductContents() {
                   alt="Product image"
                   className="aspect-square w-full rounded-md object-cover"
                   height="300"
-                  src={require("@/assets/placeholder.svg")}
+                  src={require('@/assets/placeholder.svg')}
                   width="300"
                 />
                 <div className="grid grid-cols-3 gap-2">
@@ -299,7 +276,7 @@ function ProductContents() {
                       alt="Product image"
                       className="aspect-square w-full rounded-md object-cover"
                       height="84"
-                      src={require("@/assets/placeholder.svg")}
+                      src={require('@/assets/placeholder.svg')}
                       width="84"
                     />
                   </button>
@@ -308,7 +285,7 @@ function ProductContents() {
                       alt="Product image"
                       className="aspect-square w-full rounded-md object-cover"
                       height="84"
-                      src={require("@/assets/placeholder.svg")}
+                      src={require('@/assets/placeholder.svg')}
                       width="84"
                     />
                   </button>
@@ -323,9 +300,7 @@ function ProductContents() {
           <Card>
             <CardHeader>
               <CardTitle>Archive Product</CardTitle>
-              <CardDescription>
-                Lipsum dolor sit amet, consectetur adipiscing elit.
-              </CardDescription>
+              <CardDescription>Lipsum dolor sit amet, consectetur adipiscing elit.</CardDescription>
             </CardHeader>
             <CardContent>
               <div></div>

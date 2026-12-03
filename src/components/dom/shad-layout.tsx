@@ -1,11 +1,11 @@
-import "@/global.css";
+import '@/global.css';
 
-import { Header, SideNavigationBar } from "@/components/dom/shad-nav";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import React from "react";
+import { Header, SideNavigationBar } from '@/components/dom/shad-nav';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import React from 'react';
 
-import { StyleNoSelect } from "../NoSelect";
-import { IS_DOM } from "expo/dom";
+import { StyleNoSelect } from '../NoSelect';
+import { IS_DOM } from 'expo/dom';
 
 export function ShadLayoutFull({
   children,
@@ -40,7 +40,7 @@ export default function ShadLayout({
   children: React.ReactNode;
   select?: boolean;
 }) {
-  if (process.env.EXPO_OS === "web" && !IS_DOM) {
+  if (process.env.EXPO_OS === 'web' && !IS_DOM) {
     // In standard web, use a partial layout since the shared elements are in the Layout Route.
     return <>{children}</>;
   }

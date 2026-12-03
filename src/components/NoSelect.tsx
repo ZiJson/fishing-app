@@ -1,7 +1,7 @@
 export function StyleNoSelect() {
   if (
     // @ts-expect-error: Added via react-native-webview
-    typeof ReactNativeWebView === "undefined"
+    typeof ReactNativeWebView === 'undefined'
   )
     return null;
   return (

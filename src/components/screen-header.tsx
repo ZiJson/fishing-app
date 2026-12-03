@@ -1,10 +1,10 @@
-import { Image } from "expo-image";
-import { router } from "expo-router";
-import { Pressable } from "react-native";
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { Pressable } from 'react-native';
 
 export function ProfileButton() {
   return (
-    <Pressable onPress={() => router.push("./alert")}>
+    <Pressable onPress={() => router.push('./alert')}>
       <Image
         source={require('@/assets/evanbacon.avif')}
         style={{ width: 36, height: 36, borderRadius: 18 }}

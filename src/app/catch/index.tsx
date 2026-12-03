@@ -1,16 +1,10 @@
-import { PrimaryButton } from "@/components/primary-button";
-import { setPendingPhotoUri } from "@/data/pending-photo";
-import { colors } from "@/theme/colors";
-import * as ImagePicker from "expo-image-picker";
-import { router } from "expo-router";
-import { useState } from "react";
-import {
-  Alert,
-  ScrollView,
-  Text,
-  View,
-  useColorScheme,
-} from "react-native";
+import { PrimaryButton } from '@/components/primary-button';
+import { setPendingPhotoUri } from '@/data/pending-photo';
+import { colors } from '@/theme/colors';
+import * as ImagePicker from 'expo-image-picker';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Alert, ScrollView, Text, View, useColorScheme } from 'react-native';
 
 async function ensureCameraPermission(): Promise<boolean> {
   const current = await ImagePicker.getCameraPermissionsAsync();
@@ -36,7 +30,7 @@ export default function CatchCaptureScreen() {
 
   const openReview = (uri: string) => {
     setPendingPhotoUri(uri);
-    router.push("/catch/review");
+    router.push('/catch/review');
   };
 
   const takePhoto = async () => {
@@ -44,15 +38,12 @@ export default function CatchCaptureScreen() {
     try {
       const granted = await ensureCameraPermission();
       if (!granted) {
-        Alert.alert(
-          "需要相機權限",
-          "請在系統設定開啟相機權限，或改用相簿選取照片。",
-        );
+        Alert.alert('需要相機權限', '請在系統設定開啟相機權限，或改用相簿選取照片。');
         return;
       }
 
       const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ["images"],
+        mediaTypes: ['images'],
         quality: 0.85,
         allowsEditing: false,
         exif: false,
@@ -63,10 +54,10 @@ export default function CatchCaptureScreen() {
       }
     } catch (err) {
       Alert.alert(
-        "無法開啟相機",
+        '無法開啟相機',
         err instanceof Error
           ? `${err.message}\n\n模擬器若無相機，請改用「從相簿選擇」。`
-          : "模擬器若無相機，請改用「從相簿選擇」。",
+          : '模擬器若無相機，請改用「從相簿選擇」。'
       );
     } finally {
       setBusy(false);
@@ -78,15 +69,12 @@ export default function CatchCaptureScreen() {
     try {
       const granted = await ensureLibraryPermission();
       if (!granted) {
-        Alert.alert(
-          "需要相簿權限",
-          "請在系統設定允許存取照片，才能從相簿加入漁獲。",
-        );
+        Alert.alert('需要相簿權限', '請在系統設定允許存取照片，才能從相簿加入漁獲。');
         return;
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
+        mediaTypes: ['images'],
         quality: 0.85,
         allowsEditing: false,
         exif: false,
@@ -96,10 +84,7 @@ export default function CatchCaptureScreen() {
         openReview(result.assets[0].uri);
       }
     } catch (err) {
-      Alert.alert(
-        "無法開啟相簿",
-        err instanceof Error ? err.message : "請稍後再試",
-      );
+      Alert.alert('無法開啟相簿', err instanceof Error ? err.message : '請稍後再試');
     } finally {
       setBusy(false);
     }
@@ -113,7 +98,7 @@ export default function CatchCaptureScreen() {
         flexGrow: 1,
         padding: 20,
         gap: 24,
-        justifyContent: "center",
+        justifyContent: 'center',
       }}
       style={{ flex: 1, backgroundColor: colors.systemBackground }}
     >
@@ -121,7 +106,7 @@ export default function CatchCaptureScreen() {
         <Text
           style={{
             fontSize: 28,
-            fontWeight: "700",
+            fontWeight: '700',
             color: colors.label,
           }}
         >

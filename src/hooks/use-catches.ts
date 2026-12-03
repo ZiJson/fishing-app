@@ -1,9 +1,9 @@
-import { listCatches } from "@/data/catches";
-import { subscribeCatchesChanged } from "@/data/catch-events";
-import type { CatchRecord } from "@/data/types";
-import { useFocusEffect } from "expo-router";
-import { useSQLiteContext } from "expo-sqlite";
-import { useCallback, useState } from "react";
+import { listCatches } from '@/data/catches';
+import { subscribeCatchesChanged } from '@/data/catch-events';
+import type { CatchRecord } from '@/data/types';
+import { useFocusEffect } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useState } from 'react';
 
 type CatchesState = {
   catches: CatchRecord[];
@@ -24,7 +24,7 @@ export function useCatches(): CatchesState {
       const rows = await listCatches(db);
       setCatches(rows);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "無法載入圖鑑");
+      setError(err instanceof Error ? err.message : '無法載入圖鑑');
     } finally {
       setLoading(false);
     }
@@ -36,7 +36,7 @@ export function useCatches(): CatchesState {
       return subscribeCatchesChanged(() => {
         void refresh();
       });
-    }, [refresh]),
+    }, [refresh])
   );
 
   return { catches, loading, error, refresh };

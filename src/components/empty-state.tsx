@@ -1,6 +1,6 @@
-import { Text, View, useColorScheme } from "react-native";
+import { Text, View, useColorScheme } from 'react-native';
 
-import { colors } from "@/theme/colors";
+import { colors } from '@/theme/colors';
 
 type EmptyStateProps = {
   title: string;
@@ -13,8 +13,8 @@ export function EmptyState({ title, message }: EmptyStateProps) {
     <View
       style={{
         flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
+        alignItems: 'center',
+        justifyContent: 'center',
         paddingHorizontal: 32,
         gap: 8,
       }}
@@ -22,9 +22,9 @@ export function EmptyState({ title, message }: EmptyStateProps) {
       <Text
         style={{
           fontSize: 20,
-          fontWeight: "600",
+          fontWeight: '600',
           color: colors.label,
-          textAlign: "center",
+          textAlign: 'center',
         }}
       >
         {title}
@@ -34,7 +34,7 @@ export function EmptyState({ title, message }: EmptyStateProps) {
           fontSize: 16,
           lineHeight: 22,
           color: colors.secondaryLabel,
-          textAlign: "center",
+          textAlign: 'center',
         }}
       >
         {message}

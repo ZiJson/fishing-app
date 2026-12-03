@@ -1,4 +1,4 @@
-import type { MiddlewareFunction } from "expo-router/server";
+import type { MiddlewareFunction } from 'expo-router/server';
 
 /**
  * Protect all Expo Router API routes with a shared Bearer token.
@@ -8,28 +8,26 @@ import type { MiddlewareFunction } from "expo-router/server";
  */
 export const unstable_settings = {
   matcher: {
-    patterns: ["/api/[...path]"],
+    patterns: ['/api/[...path]'],
   },
 };
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
 
 function jsonAuthError(status: 401 | 403, message: string): Response {
   return Response.json(
-    { code: "unauthorized", message },
+    { code: 'unauthorized', message },
     {
       status,
       headers: {
         ...corsHeaders,
-        ...(status === 401
-          ? { "WWW-Authenticate": 'Bearer realm="api"' }
-          : {}),
+        ...(status === 401 ? { 'WWW-Authenticate': 'Bearer realm="api"' } : {}),
       },
-    },
+    }
   );
 }
 
@@ -47,31 +45,29 @@ function tokensEqual(expected: string, provided: string): boolean {
 
 const middleware: MiddlewareFunction = (request) => {
   // CORS preflight never sends Authorization — let API route OPTIONS handlers respond.
-  if (request.method === "OPTIONS") {
+  if (request.method === 'OPTIONS') {
     return;
   }
 
   const expected = process.env.API_AUTH_TOKEN?.trim();
   if (!expected) {
-    console.error(
-      "[api middleware] API_AUTH_TOKEN is not set; rejecting all /api requests.",
-    );
-    return jsonAuthError(401, "伺服器未設定 API 授權權杖。");
+    console.error('[api middleware] API_AUTH_TOKEN is not set; rejecting all /api requests.');
+    return jsonAuthError(401, '伺服器未設定 API 授權權杖。');
   }
 
-  const header = request.headers.get("authorization");
+  const header = request.headers.get('authorization');
   if (!header) {
-    return jsonAuthError(401, "缺少 Authorization Bearer 權杖。");
+    return jsonAuthError(401, '缺少 Authorization Bearer 權杖。');
   }
 
   const match = /^Bearer\s+(.+)$/i.exec(header.trim());
   if (!match?.[1]) {
-    return jsonAuthError(401, "Authorization 必須為 Bearer 權杖。");
+    return jsonAuthError(401, 'Authorization 必須為 Bearer 權杖。');
   }
 
   const provided = match[1].trim();
   if (!provided || !tokensEqual(expected, provided)) {
-    return jsonAuthError(403, "Authorization Bearer 權杖無效。");
+    return jsonAuthError(403, 'Authorization Bearer 權杖無效。');
   }
 
   // Valid token — continue to the API route handler.

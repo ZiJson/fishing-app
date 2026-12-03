@@ -2,28 +2,28 @@ import {
   identifySpeciesWithGrok,
   isIdentifySpeciesFailure,
   type IdentifySpeciesFailure,
-} from "@/server/identifySpeciesWithGrok";
+} from '@/server/identifySpeciesWithGrok';
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
 
 function jsonResponse(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: corsHeaders });
 }
 
-function failureStatus(code: IdentifySpeciesFailure["code"]): number {
+function failureStatus(code: IdentifySpeciesFailure['code']): number {
   switch (code) {
-    case "bad_request":
+    case 'bad_request':
       return 400;
-    case "missing_api_key":
+    case 'missing_api_key':
       return 503;
-    case "unclear":
+    case 'unclear':
       return 422;
-    case "parse":
-    case "api":
+    case 'parse':
+    case 'api':
     default:
       return 502;
   }
@@ -45,15 +45,14 @@ export async function POST(request: Request) {
   } catch {
     return jsonResponse(
       {
-        code: "bad_request",
-        message: "請求本體必須是 JSON。",
+        code: 'bad_request',
+        message: '請求本體必須是 JSON。',
       } satisfies IdentifySpeciesFailure,
-      400,
+      400
     );
   }
 
-  const imageDataUrl =
-    typeof body.imageDataUrl === "string" ? body.imageDataUrl : "";
+  const imageDataUrl = typeof body.imageDataUrl === 'string' ? body.imageDataUrl : '';
 
   try {
     const suggestion = await identifySpeciesWithGrok(imageDataUrl);
@@ -62,13 +61,13 @@ export async function POST(request: Request) {
     if (isIdentifySpeciesFailure(err)) {
       return jsonResponse(err, failureStatus(err.code));
     }
-    console.error("identify-species error:", err);
+    console.error('identify-species error:', err);
     return jsonResponse(
       {
-        code: "api",
-        message: "伺服器內部錯誤。",
+        code: 'api',
+        message: '伺服器內部錯誤。',
       } satisfies IdentifySpeciesFailure,
-      500,
+      500
     );
   }
 }

@@ -7,7 +7,7 @@ export type SpeciesSuggestion = {
 };
 
 export type IdentifySpeciesFailure = {
-  code: "missing_api_key" | "unclear" | "api" | "parse" | "bad_request";
+  code: 'missing_api_key' | 'unclear' | 'api' | 'parse' | 'bad_request';
   message: string;
   /** HTTP status returned by xAI, when applicable. */
   upstreamStatus?: number;

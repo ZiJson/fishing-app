@@ -1,7 +1,7 @@
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -25,17 +25,14 @@ export function GET() {
  * Optional echo of the request JSON body (or raw text).
  */
 export async function POST(request: Request) {
-  const contentType = request.headers.get("content-type") ?? "";
+  const contentType = request.headers.get('content-type') ?? '';
 
-  if (contentType.includes("application/json")) {
+  if (contentType.includes('application/json')) {
     try {
       const body = await request.json();
       return jsonResponse({ pong: true, echo: body });
     } catch {
-      return jsonResponse(
-        { pong: false, error: "Request body must be valid JSON." },
-        400,
-      );
+      return jsonResponse({ pong: false, error: 'Request body must be valid JSON.' }, 400);
     }
   }
 

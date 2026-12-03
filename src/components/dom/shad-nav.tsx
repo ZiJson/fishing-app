@@ -5,8 +5,8 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
-import { Button } from "@/components/ui/button";
+} from '@/components/ui/breadcrumb';
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,31 +14,15 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import {
-  Sheet,
-  SheetContent,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { clsx } from "clsx";
-import {
-  BookOpen,
-  Camera,
-  Fish,
-  Package2,
-  PanelLeft,
-  Search,
-} from "lucide-react";
-import React from "react";
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { clsx } from 'clsx';
+import { BookOpen, Camera, Fish, Package2, PanelLeft, Search } from 'lucide-react';
+import React from 'react';
 
-import { Href, Link, usePathname } from "expo-router";
+import { Href, Link, usePathname } from 'expo-router';
 
 export function SideBarTab({
   href,
@@ -57,8 +41,8 @@ export function SideBarTab({
         <Link
           href={href}
           className={clsx(
-            "flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:text-foreground md:h-8 md:w-8",
-            selected && "bg-accent text-accent-foreground",
+            'flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:text-foreground md:h-8 md:w-8',
+            selected && 'bg-accent text-accent-foreground'
           )}
         >
           {icon}
@@ -86,8 +70,8 @@ export function SheetTab({
     <Link
       href={href}
       className={clsx(
-        "flex items-center gap-4 px-2.5 hover:text-foreground",
-        selected ? "text-foreground" : "text-muted-foreground",
+        'flex items-center gap-4 px-2.5 hover:text-foreground',
+        selected ? 'text-foreground' : 'text-muted-foreground'
       )}
     >
       {icon}
@@ -100,9 +84,9 @@ function useNavSelection() {
   const pathname = usePathname();
   return {
     pathname,
-    aquarium: pathname === "/" || pathname.startsWith("/(aquarium)"),
-    encyclopedia: pathname.startsWith("/encyclopedia"),
-    catchTab: pathname.startsWith("/catch"),
+    aquarium: pathname === '/' || pathname.startsWith('/(aquarium)'),
+    encyclopedia: pathname.startsWith('/encyclopedia'),
+    catchTab: pathname.startsWith('/catch'),
   };
 }
 
@@ -147,15 +131,12 @@ export function SideNavigationBar() {
 
 function DrawerSheet() {
   const nav = useNavSelection();
-  const [open, setOpen] = React.useState(false);
-  const pathRef = React.useRef(nav.pathname);
+  // Remount on route change so the drawer resets closed without setState-in-effect.
+  return <DrawerSheetInner key={nav.pathname} nav={nav} />;
+}
 
-  if (pathRef.current !== nav.pathname) {
-    pathRef.current = nav.pathname;
-    if (open) {
-      setOpen(false);
-    }
-  }
+function DrawerSheetInner({ nav }: { nav: ReturnType<typeof useNavSelection> }) {
+  const [open, setOpen] = React.useState(false);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -165,11 +146,7 @@ function DrawerSheet() {
           <span className="sr-only">Toggle Menu</span>
         </Button>
       </SheetTrigger>
-      <SheetContent
-        side="left"
-        className="sm:max-w-xs"
-        aria-describedby={undefined}
-      >
+      <SheetContent side="left" className="sm:max-w-xs" aria-describedby={undefined}>
         <SheetTitle className="sr-only">Navigation</SheetTitle>
         <nav className="grid gap-6 text-lg font-medium p-6">
           <Link
@@ -237,13 +214,9 @@ export function Header() {
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button
-            variant="outline"
-            size="icon"
-            className="overflow-hidden rounded-full"
-          >
+          <Button variant="outline" size="icon" className="overflow-hidden rounded-full">
             <img
-              src={require("@/assets/evanbacon.avif")}
+              src={require('@/assets/evanbacon.avif')}
               width={36}
               height={36}
               alt="Avatar"

@@ -1,6 +1,6 @@
-import type { SQLiteDatabase } from "expo-sqlite";
+import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { CatchRecord, NewCatchInput } from "@/data/types";
+import type { CatchRecord, NewCatchInput } from '@/data/types';
 
 type CatchRow = {
   id: string;
@@ -20,34 +20,26 @@ function mapRow(row: CatchRow): CatchRecord {
   };
 }
 
-export async function listCatches(
-  db: SQLiteDatabase,
-): Promise<CatchRecord[]> {
+export async function listCatches(db: SQLiteDatabase): Promise<CatchRecord[]> {
   const rows = await db.getAllAsync<CatchRow>(
     `SELECT id, photo_uri, species, notes, created_at
      FROM catches
-     ORDER BY created_at DESC`,
+     ORDER BY created_at DESC`
   );
   return rows.map(mapRow);
 }
 
-export async function getCatchById(
-  db: SQLiteDatabase,
-  id: string,
-): Promise<CatchRecord | null> {
+export async function getCatchById(db: SQLiteDatabase, id: string): Promise<CatchRecord | null> {
   const row = await db.getFirstAsync<CatchRow>(
     `SELECT id, photo_uri, species, notes, created_at
      FROM catches
      WHERE id = ?`,
-    id,
+    id
   );
   return row ? mapRow(row) : null;
 }
 
-export async function insertCatch(
-  db: SQLiteDatabase,
-  input: NewCatchInput,
-): Promise<CatchRecord> {
+export async function insertCatch(db: SQLiteDatabase, input: NewCatchInput): Promise<CatchRecord> {
   await db.runAsync(
     `INSERT INTO catches (id, photo_uri, species, notes, created_at)
      VALUES (?, ?, ?, ?, ?)`,
@@ -55,12 +47,12 @@ export async function insertCatch(
     input.photoUri,
     input.species.trim(),
     input.notes?.trim() ? input.notes.trim() : null,
-    input.createdAt,
+    input.createdAt
   );
 
   const created = await getCatchById(db, input.id);
   if (!created) {
-    throw new Error("Failed to read catch after insert");
+    throw new Error('Failed to read catch after insert');
   }
   return created;
 }
