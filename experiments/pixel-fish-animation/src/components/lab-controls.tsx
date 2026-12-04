@@ -3,18 +3,26 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   fishSamples,
   LAB_FPS_OPTIONS,
+  LAB_PLAYBACK,
   LAB_RESOLUTIONS,
   LAB_SCALE_OPTIONS,
 } from "@/data/fish-sheet";
-import type { LabAnimationName, LabResolutionId, LabSampleId } from "@/types/entities";
+import type {
+  LabFacing,
+  LabPlaybackId,
+  LabResolutionId,
+  LabSampleId,
+} from "@/types/entities";
 
 type Props = {
   sample: LabSampleId;
   onSampleChange: (id: LabSampleId) => void;
   resolution: LabResolutionId;
   onResolutionChange: (id: LabResolutionId) => void;
-  animation: LabAnimationName;
-  onAnimationChange: (name: LabAnimationName) => void;
+  playback: LabPlaybackId;
+  onPlaybackChange: (id: LabPlaybackId) => void;
+  facing: LabFacing;
+  onFacingChange: (facing: LabFacing) => void;
   fps: number;
   onFpsChange: (fps: number) => void;
   scale: number;
@@ -25,10 +33,9 @@ type Props = {
   frameLabel: string;
 };
 
-const ANIMS: { id: LabAnimationName; label: string }[] = [
-  { id: "idle", label: "Idle" },
-  { id: "swim", label: "Swim" },
-  { id: "turn", label: "Turn" },
+const FACINGS: { id: LabFacing; label: string }[] = [
+  { id: "left", label: "← Left" },
+  { id: "right", label: "Right →" },
 ];
 
 function Chip({
@@ -52,13 +59,28 @@ function Chip({
   );
 }
 
+function sampleChipLabel(id: LabSampleId): string {
+  switch (id) {
+    case "bass":
+      return "Bass 大嘴黑鱸";
+    case "bass-ai":
+      return "Bass AI";
+    case "trout-ai":
+      return "Trout AI";
+    default:
+      return "Teal";
+  }
+}
+
 export function LabControls({
   sample,
   onSampleChange,
   resolution,
   onResolutionChange,
-  animation,
-  onAnimationChange,
+  playback,
+  onPlaybackChange,
+  facing,
+  onFacingChange,
   fps,
   onFpsChange,
   scale,
@@ -68,6 +90,9 @@ export function LabControls({
   onRestart,
   frameLabel,
 }: Props) {
+  const singles = LAB_PLAYBACK.filter((p) => p.clipIds.length === 1);
+  const combos = LAB_PLAYBACK.filter((p) => p.clipIds.length > 1);
+
   return (
     <View style={styles.root}>
       <Text style={styles.section}>Fish sample</Text>
@@ -75,13 +100,7 @@ export function LabControls({
         {fishSamples.map((s) => (
           <Chip
             key={s.id}
-            label={
-              s.id === "bass"
-                ? "Bass 大嘴黑鱸"
-                : s.id === "bass-ai"
-                  ? "Bass AI"
-                  : "Teal"
-            }
+            label={sampleChipLabel(s.id)}
             selected={sample === s.id}
             onPress={() => onSampleChange(s.id)}
           />
@@ -100,14 +119,38 @@ export function LabControls({
         ))}
       </View>
 
+      <Text style={styles.section}>Facing</Text>
+      <View style={styles.row}>
+        {FACINGS.map((f) => (
+          <Chip
+            key={f.id}
+            label={f.label}
+            selected={facing === f.id}
+            onPress={() => onFacingChange(f.id)}
+          />
+        ))}
+      </View>
+
       <Text style={styles.section}>Animation</Text>
       <View style={styles.row}>
-        {ANIMS.map((a) => (
+        {singles.map((a) => (
           <Chip
             key={a.id}
-            label={a.label}
-            selected={animation === a.id}
-            onPress={() => onAnimationChange(a.id)}
+            label={a.name}
+            selected={playback === a.id}
+            onPress={() => onPlaybackChange(a.id)}
+          />
+        ))}
+      </View>
+
+      <Text style={styles.section}>Combo chain</Text>
+      <View style={styles.row}>
+        {combos.map((a) => (
+          <Chip
+            key={a.id}
+            label={a.name}
+            selected={playback === a.id}
+            onPress={() => onPlaybackChange(a.id)}
           />
         ))}
       </View>

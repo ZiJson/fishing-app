@@ -53,7 +53,33 @@ export type AquariumEntity = {
 
 export type LabAnimationName = "idle" | "swim" | "turn";
 
-export type LabSampleId = "teal" | "bass" | "bass-ai";
+/** Facing for lab display. Sheets are authored facing right; left = scaleX flip. */
+export type LabFacing = "left" | "right";
+
+/**
+ * Playback selection: single clip or a named chain of clips.
+ * Chains play each clip once (respecting loop only on the final clip).
+ */
+export type LabPlaybackId =
+  | LabAnimationName
+  | "turn-swim"
+  | "idle-swim"
+  | "swim-turn-swim";
+
+export type AnimationChain = {
+  id: LabPlaybackId;
+  name: string;
+  /** Ordered clip ids from clipsById */
+  clipIds: LabAnimationName[];
+  /**
+   * After a turn clip finishes, flip facing so the next right-facing swim/idle
+   * continues in the direction the turn ended.
+   */
+  flipFacingAfterTurn?: boolean;
+};
+
+/** Lab sample catalog ids — extend when registering new sheets. */
+export type LabSampleId = "teal" | "bass" | "bass-ai" | "trout-ai";
 
 export type LabResolutionId = "32x16" | "48x24" | "64x32" | "96x48";
 

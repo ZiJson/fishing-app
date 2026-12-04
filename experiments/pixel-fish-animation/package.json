@@ -11,6 +11,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "generate-sheet": "python3 scripts/generate-sprite-sheet.py",
+    "generate-ai-fish": "python3 scripts/generate-ai-fish-sheets.py",
     "generate-ai-bass": "python3 scripts/generate-ai-bass-sheets.py"
   },
   "dependencies": {

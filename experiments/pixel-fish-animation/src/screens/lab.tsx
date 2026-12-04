@@ -5,35 +5,58 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { LabControls } from "@/components/lab-controls";
 import { SpritePlayer } from "@/components/sprite-player";
 import {
-  clipsById,
   DEFAULT_RESOLUTION,
   DEFAULT_SAMPLE,
   getSprite,
+  playbackById,
+  resolvePlaybackClips,
   samplesById,
 } from "@/data/fish-sheet";
 import { useSpriteAnimation } from "@/hooks/use-sprite-animation";
-import type { LabAnimationName, LabResolutionId, LabSampleId } from "@/types/entities";
+import type {
+  AnimationClip,
+  LabFacing,
+  LabPlaybackId,
+  LabResolutionId,
+  LabSampleId,
+} from "@/types/entities";
 
 export function LabScreen() {
   const [sample, setSample] = useState<LabSampleId>(DEFAULT_SAMPLE);
   const [resolution, setResolution] = useState<LabResolutionId>(DEFAULT_RESOLUTION);
-  const [animation, setAnimation] = useState<LabAnimationName>("swim");
+  const [playback, setPlayback] = useState<LabPlaybackId>("swim");
+  const [facing, setFacing] = useState<LabFacing>("right");
   const [fps, setFps] = useState(10);
   const [scale, setScale] = useState(8);
   const [playing, setPlaying] = useState(true);
 
-  const clip = clipsById[animation];
+  const chain = playbackById[playback];
+  const clips = useMemo(() => resolvePlaybackClips(playback), [playback]);
   const sprite = getSprite(sample, resolution);
   const sampleMeta = samplesById[sample];
 
-  const { localFrame, sheetFrame, restart } = useSpriteAnimation({
-    clip,
+  const onClipAdvance = useCallback(
+    (finished: AnimationClip, _next: AnimationClip) => {
+      if (chain.flipFacingAfterTurn && finished.id === "turn") {
+        setFacing((f) => (f === "right" ? "left" : "right"));
+      }
+    },
+    [chain.flipFacingAfterTurn],
+  );
+
+  const { activeClip, localFrame, sheetFrame, restart } = useSpriteAnimation({
+    clips,
     fpsOverride: fps,
     playing,
+    onClipAdvance,
   });
 
-  const onAnimationChange = useCallback((name: LabAnimationName) => {
-    setAnimation(name);
+  const onPlaybackChange = useCallback((id: LabPlaybackId) => {
+    setPlayback(id);
+    // Chains that flip after turn assume sheets start facing right.
+    if (playbackById[id].flipFacingAfterTurn) {
+      setFacing("right");
+    }
     setPlaying(true);
   }, []);
 
@@ -50,17 +73,23 @@ export function LabScreen() {
     setPlaying(true);
   }, []);
 
+  const onFacingChange = useCallback((f: LabFacing) => {
+    setFacing(f);
+  }, []);
+
   const frameLabel = useMemo(
     () =>
-      `${sampleMeta.name} · ${sprite.frameWidth}×${sprite.frameHeight} · ${clip.name} · local ${localFrame + 1}/${clip.frameCount} · sheet #${sheetFrame} · ${fps} fps · ${scale}×`,
+      `${sampleMeta.name} · ${sprite.frameWidth}×${sprite.frameHeight} · ${chain.name} · ${activeClip.name} ${localFrame + 1}/${activeClip.frameCount} · sheet #${sheetFrame} · face ${facing} · ${fps} fps · ${scale}×`,
     [
       sampleMeta.name,
       sprite.frameWidth,
       sprite.frameHeight,
-      clip.name,
-      clip.frameCount,
+      chain.name,
+      activeClip.name,
+      activeClip.frameCount,
       localFrame,
       sheetFrame,
+      facing,
       fps,
       scale,
     ],
@@ -72,7 +101,7 @@ export function LabScreen() {
         <View style={styles.header}>
           <Text style={styles.brand}>Pixel Fish Lab</Text>
           <Text style={styles.sub}>
-            Samples × resolutions · Idle / Swim / Turn · nearest-neighbor
+            Samples × resolutions · facing · clips & chains · nearest-neighbor
           </Text>
         </View>
 
@@ -83,6 +112,7 @@ export function LabScreen() {
               sprite={sprite}
               sheetFrame={sheetFrame}
               scale={scale}
+              facing={facing}
             />
           </View>
           <Text style={styles.hint}>
@@ -97,8 +127,10 @@ export function LabScreen() {
             onSampleChange={onSampleChange}
             resolution={resolution}
             onResolutionChange={onResolutionChange}
-            animation={animation}
-            onAnimationChange={onAnimationChange}
+            playback={playback}
+            onPlaybackChange={onPlaybackChange}
+            facing={facing}
+            onFacingChange={onFacingChange}
             fps={fps}
             onFpsChange={setFps}
             scale={scale}

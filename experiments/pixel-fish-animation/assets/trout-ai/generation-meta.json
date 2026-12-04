@@ -1,0 +1,18 @@
+{
+  "model": "grok-imagine-image-2.0",
+  "species": "rainbow trout",
+  "sampleId": "trout-ai",
+  "approach": "grok-imagine-image-2.0 text\u2192image base + 15 image edits for Idle(4)/Swim(6)/Turn(5); magenta chroma-key; nearest-neighbor fit into lab canvases; horizontal strip",
+  "clips": {
+    "idle": 4,
+    "swim": 6,
+    "turn": 5
+  },
+  "resolutions": [
+    "32x16",
+    "48x24",
+    "64x32",
+    "96x48"
+  ],
+  "frameCount": 15
+}
