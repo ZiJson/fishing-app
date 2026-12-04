@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
   fishSamples,
@@ -7,14 +7,14 @@ import {
   LAB_RESOLUTIONS,
   LAB_SCALE_OPTIONS,
   LAB_STANCES,
-} from "@/data/fish-sheet";
+} from '@/data/fish-sheet';
 import type {
   LabActionId,
   LabFacing,
   LabResolutionId,
   LabSampleId,
   LabStanceId,
-} from "@/types/entities";
+} from '@/types/entities';
 
 type Props = {
   sample: LabSampleId;
@@ -39,8 +39,8 @@ type Props = {
 };
 
 const FACINGS: { id: LabFacing; label: string }[] = [
-  { id: "left", label: "← Left" },
-  { id: "right", label: "Right →" },
+  { id: 'left', label: '← Left' },
+  { id: 'right', label: 'Right →' },
 ];
 
 function Chip({
@@ -58,11 +58,7 @@ function Chip({
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      style={[
-        styles.chip,
-        selected && styles.chipSelected,
-        disabled && styles.chipDisabled,
-      ]}
+      style={[styles.chip, selected && styles.chipSelected, disabled && styles.chipDisabled]}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled: !!disabled }}
     >
@@ -81,14 +77,14 @@ function Chip({
 
 function sampleChipLabel(id: LabSampleId): string {
   switch (id) {
-    case "bass":
-      return "Bass 大嘴黑鱸";
-    case "bass-ai":
-      return "Bass AI";
-    case "trout-ai":
-      return "Trout AI";
+    case 'bass-ai':
+      return 'Bass AI';
+    case 'trout-ai':
+      return 'Trout AI';
+    case 'shark-ai':
+      return 'Shark AI';
     default:
-      return "Teal";
+      return id;
   }
 }
 
@@ -156,7 +152,7 @@ export function LabControls({
         {LAB_STANCES.map((s) => (
           <Chip
             key={s.id}
-            label={s.clip.name}
+            label={s.label}
             selected={stance === s.id}
             onPress={() => onStanceChange(s.id)}
           />
@@ -186,18 +182,13 @@ export function LabControls({
       <Text style={styles.section}>Scale</Text>
       <View style={styles.row}>
         {LAB_SCALE_OPTIONS.map((v) => (
-          <Chip
-            key={v}
-            label={`${v}×`}
-            selected={scale === v}
-            onPress={() => onScaleChange(v)}
-          />
+          <Chip key={v} label={`${v}×`} selected={scale === v} onPress={() => onScaleChange(v)} />
         ))}
       </View>
 
       <View style={[styles.row, styles.transport]}>
         <Pressable style={styles.actionBtn} onPress={onPlayPause}>
-          <Text style={styles.actionText}>{playing ? "Pause" : "Play"}</Text>
+          <Text style={styles.actionText}>{playing ? 'Pause' : 'Play'}</Text>
         </Pressable>
         <Pressable style={styles.actionBtn} onPress={onRestart}>
           <Text style={styles.actionText}>Restart</Text>
@@ -212,64 +203,64 @@ export function LabControls({
 const styles = StyleSheet.create({
   root: {
     gap: 10,
-    width: "100%",
+    width: '100%',
     maxWidth: 420,
   },
   section: {
     fontSize: 13,
-    fontWeight: "600",
-    color: "#3d5a5c",
+    fontWeight: '600',
+    color: '#3d5a5c',
     marginTop: 4,
     letterSpacing: 0.4,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
   },
   row: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   chip: {
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: "#d9ebe8",
+    backgroundColor: '#d9ebe8',
   },
   chipSelected: {
-    backgroundColor: "#2e8b8c",
+    backgroundColor: '#2e8b8c',
   },
   chipDisabled: {
     opacity: 0.45,
   },
   chipText: {
     fontSize: 15,
-    color: "#1a3335",
-    fontWeight: "500",
+    color: '#1a3335',
+    fontWeight: '500',
   },
   chipTextSelected: {
-    color: "#f5fffe",
+    color: '#f5fffe',
   },
   chipTextDisabled: {
-    color: "#5a787a",
+    color: '#5a787a',
   },
   transport: {
     marginTop: 8,
   },
   actionBtn: {
     flexGrow: 1,
-    alignItems: "center",
+    alignItems: 'center',
     paddingVertical: 12,
     borderRadius: 10,
-    backgroundColor: "#1a3335",
+    backgroundColor: '#1a3335',
   },
   actionText: {
-    color: "#e8f6f4",
+    color: '#e8f6f4',
     fontSize: 16,
-    fontWeight: "600",
+    fontWeight: '600',
   },
   meta: {
     marginTop: 4,
     fontSize: 13,
-    color: "#5a787a",
-    fontVariant: ["tabular-nums"],
+    color: '#5a787a',
+    fontVariant: ['tabular-nums'],
   },
 });

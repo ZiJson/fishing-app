@@ -1,0 +1,50 @@
+{
+  "model": "grok-imagine-image-2.0",
+  "species": "reef shark",
+  "sampleId": "shark-ai",
+  "layout": "per-action sheets: idle-sheet / swim-sheet / turn-sheet",
+  "neutral": {
+    "sharedLocalFrame": 0,
+    "notes": "idle1_0 master rest; each variant/swim/turn starts at local 0 = that rest; swim last returns to rest; turn last = left-facing exit rest"
+  },
+  "idle": {
+    "sheet": "idle-sheet.png",
+    "variants": [
+      {
+        "id": "idle1",
+        "startFrame": 0,
+        "frameCount": 4,
+        "mouth": "closed",
+        "neutralLocalFrame": 0
+      },
+      {
+        "id": "idle2",
+        "startFrame": 4,
+        "frameCount": 6,
+        "mouth": "open-close",
+        "neutralLocalFrame": 0
+      },
+      {
+        "id": "idle3",
+        "startFrame": 10,
+        "frameCount": 4,
+        "mouth": "closed",
+        "neutralLocalFrame": 0
+      }
+    ]
+  },
+  "swim": {
+    "sheet": "swim-sheet.png",
+    "frameCount": 6
+  },
+  "turn": {
+    "sheet": "turn-sheet.png",
+    "frameCount": 5
+  },
+  "resolutions": [
+    "32x16",
+    "48x24",
+    "64x32",
+    "96x48"
+  ]
+}

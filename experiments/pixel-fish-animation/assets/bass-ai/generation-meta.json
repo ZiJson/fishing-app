@@ -2,22 +2,49 @@
   "model": "grok-imagine-image-2.0",
   "species": "largemouth bass",
   "sampleId": "bass-ai",
-  "approach": "grok-imagine-image-2.0 text\u2192image base + 15 image edits for Idle(4)/Swim(6)/Turn(5); magenta chroma-key; nearest-neighbor fit into lab canvases; horizontal strip; shared neutral rest pose on idle0/swim0/swim5/turn0 (+ turn4 exit-left rest)",
+  "layout": "per-action sheets: idle-sheet / swim-sheet / turn-sheet",
   "neutral": {
     "sharedLocalFrame": 0,
-    "sheetFrame": 0,
-    "notes": "idle0 master rest; swim0+swim5 match idle0; turn0 matches idle0; turn4 = left-facing exit rest for flipFacingOnComplete handoff"
+    "notes": "idle1_0 master rest; each variant/swim/turn starts at local 0 = that rest; swim last returns to rest; turn last = left-facing exit rest"
   },
-  "clips": {
-    "idle": 4,
-    "swim": 6,
-    "turn": 5
+  "idle": {
+    "sheet": "idle-sheet.png",
+    "variants": [
+      {
+        "id": "idle1",
+        "startFrame": 0,
+        "frameCount": 4,
+        "mouth": "closed",
+        "neutralLocalFrame": 0
+      },
+      {
+        "id": "idle2",
+        "startFrame": 4,
+        "frameCount": 6,
+        "mouth": "open-close",
+        "neutralLocalFrame": 0
+      },
+      {
+        "id": "idle3",
+        "startFrame": 10,
+        "frameCount": 4,
+        "mouth": "closed",
+        "neutralLocalFrame": 0
+      }
+    ]
+  },
+  "swim": {
+    "sheet": "swim-sheet.png",
+    "frameCount": 6
+  },
+  "turn": {
+    "sheet": "turn-sheet.png",
+    "frameCount": 5
   },
   "resolutions": [
     "32x16",
     "48x24",
     "64x32",
     "96x48"
-  ],
-  "frameCount": 15
+  ]
 }

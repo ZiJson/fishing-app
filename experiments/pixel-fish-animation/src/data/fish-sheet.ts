@@ -1,191 +1,313 @@
 import type {
+  ActionSheet,
   AnimationClip,
   FishSample,
-  FishSprite,
+  IdleVariantId,
   LabActionId,
   LabResolution,
   LabResolutionId,
   LabSampleId,
   LabStanceId,
-} from "@/types/entities";
+  SampleActionSheets,
+} from '@/types/entities';
 
 /**
- * Shared clip map for every sample × resolution sheet.
- * Layout: single row, 15 frames
- *   0–3   Idle  (4)  — stance
- *   4–9   Swim  (6)  — stance
- *   10–14 Turn  (5)  — action  right → SE → front → SW → left
+ * Per-action sheets under assets/<sample>/<W>x<H>/{idle,swim,turn}-sheet.png
  *
- * Stance (常駐) loops; Action (一般) plays once then returns to stance.
- * Facing left/right is a player-side scaleX flip (sheets authored facing right).
- *
- * Neutral handoff: every clip's local frame 0 (neutralLocalFrame) is the shared
- * rest pose (same body as sheet frame 0 / idle0). Lab waits for that frame before
- * stance↔stance or starting an action so Swim→Turn is never mid-wag. Turn's last
- * frame is the exit rest (facing left); flipFacingOnComplete then matches stance.
+ * Idle sheet packs variants:
+ *   idle1 0–3  (4, mouth closed)
+ *   idle2 4–9  (6, mouth open-close)
+ *   idle3 10–13 (4, mouth closed)
+ * Swim sheet: 6 frames · Turn sheet: 5 frames
+ * Neutral: every clip/variant local frame 0 = shared rest pose.
  */
 
-/** Sheet index of the shared rest pose (idle0). Authored into every clip's local 0. */
-export const SHARED_NEUTRAL_SHEET_FRAME = 0;
-
-export const SHEET_FRAME_COUNT = 15;
+export const SHARED_NEUTRAL_LOCAL_FRAME = 0;
 
 export const LAB_RESOLUTIONS: LabResolution[] = [
-  { id: "32x16", frameWidth: 32, frameHeight: 16, label: "32×16" },
-  { id: "48x24", frameWidth: 48, frameHeight: 24, label: "48×24" },
-  { id: "64x32", frameWidth: 64, frameHeight: 32, label: "64×32" },
-  { id: "96x48", frameWidth: 96, frameHeight: 48, label: "96×48" },
+  { id: '32x16', frameWidth: 32, frameHeight: 16, label: '32×16' },
+  { id: '48x24', frameWidth: 48, frameHeight: 24, label: '48×24' },
+  { id: '64x32', frameWidth: 64, frameHeight: 32, label: '64×32' },
+  { id: '96x48', frameWidth: 96, frameHeight: 48, label: '96×48' },
 ];
 
-export const DEFAULT_RESOLUTION: LabResolutionId = "48x24";
-export const DEFAULT_SAMPLE: LabSampleId = "teal";
-export const DEFAULT_STANCE: LabStanceId = "idle";
+export const DEFAULT_RESOLUTION: LabResolutionId = '48x24';
+export const DEFAULT_SAMPLE: LabSampleId = 'bass-ai';
+export const DEFAULT_STANCE: LabStanceId = 'swim';
 
-function sprite(
+const IDLE_SHEET_FRAMES = 14;
+const SWIM_SHEET_FRAMES = 6;
+const TURN_SHEET_FRAMES = 5;
+
+function sheet(
   id: string,
-  sheet: number,
+  img: number,
   frameWidth: number,
   frameHeight: number,
-): FishSprite {
+  frameCount: number
+): ActionSheet {
+  return { id, sheet: img, frameWidth, frameHeight, frameCount };
+}
+
+function sheetsFor(
+  sample: LabSampleId,
+  res: LabResolutionId,
+  fw: number,
+  fh: number,
+  idle: number,
+  swim: number,
+  turn: number
+): SampleActionSheets {
   return {
-    id,
-    sheet,
-    frameWidth,
-    frameHeight,
-    frameCount: SHEET_FRAME_COUNT,
+    idle: sheet(`${sample}-${res}-idle`, idle, fw, fh, IDLE_SHEET_FRAMES),
+    swim: sheet(`${sample}-${res}-swim`, swim, fw, fh, SWIM_SHEET_FRAMES),
+    turn: sheet(`${sample}-${res}-turn`, turn, fw, fh, TURN_SHEET_FRAMES),
   };
 }
 
-const tealSprites: Record<LabResolutionId, FishSprite> = {
-  "32x16": sprite("teal-32x16", require("../../assets/teal/fish-32x16.png"), 32, 16),
-  "48x24": sprite("teal-48x24", require("../../assets/teal/fish-48x24.png"), 48, 24),
-  "64x32": sprite("teal-64x32", require("../../assets/teal/fish-64x32.png"), 64, 32),
-  "96x48": sprite("teal-96x48", require("../../assets/teal/fish-96x48.png"), 96, 48),
+const bassAiSheets: Record<LabResolutionId, SampleActionSheets> = {
+  '32x16': sheetsFor(
+    'bass-ai',
+    '32x16',
+    32,
+    16,
+    require('../../assets/bass-ai/32x16/idle-sheet.png'),
+    require('../../assets/bass-ai/32x16/swim-sheet.png'),
+    require('../../assets/bass-ai/32x16/turn-sheet.png')
+  ),
+  '48x24': sheetsFor(
+    'bass-ai',
+    '48x24',
+    48,
+    24,
+    require('../../assets/bass-ai/48x24/idle-sheet.png'),
+    require('../../assets/bass-ai/48x24/swim-sheet.png'),
+    require('../../assets/bass-ai/48x24/turn-sheet.png')
+  ),
+  '64x32': sheetsFor(
+    'bass-ai',
+    '64x32',
+    64,
+    32,
+    require('../../assets/bass-ai/64x32/idle-sheet.png'),
+    require('../../assets/bass-ai/64x32/swim-sheet.png'),
+    require('../../assets/bass-ai/64x32/turn-sheet.png')
+  ),
+  '96x48': sheetsFor(
+    'bass-ai',
+    '96x48',
+    96,
+    48,
+    require('../../assets/bass-ai/96x48/idle-sheet.png'),
+    require('../../assets/bass-ai/96x48/swim-sheet.png'),
+    require('../../assets/bass-ai/96x48/turn-sheet.png')
+  ),
 };
 
-const bassSprites: Record<LabResolutionId, FishSprite> = {
-  "32x16": sprite("bass-32x16", require("../../assets/bass/fish-32x16.png"), 32, 16),
-  "48x24": sprite("bass-48x24", require("../../assets/bass/fish-48x24.png"), 48, 24),
-  "64x32": sprite("bass-64x32", require("../../assets/bass/fish-64x32.png"), 64, 32),
-  "96x48": sprite("bass-96x48", require("../../assets/bass/fish-96x48.png"), 96, 48),
+const troutAiSheets: Record<LabResolutionId, SampleActionSheets> = {
+  '32x16': sheetsFor(
+    'trout-ai',
+    '32x16',
+    32,
+    16,
+    require('../../assets/trout-ai/32x16/idle-sheet.png'),
+    require('../../assets/trout-ai/32x16/swim-sheet.png'),
+    require('../../assets/trout-ai/32x16/turn-sheet.png')
+  ),
+  '48x24': sheetsFor(
+    'trout-ai',
+    '48x24',
+    48,
+    24,
+    require('../../assets/trout-ai/48x24/idle-sheet.png'),
+    require('../../assets/trout-ai/48x24/swim-sheet.png'),
+    require('../../assets/trout-ai/48x24/turn-sheet.png')
+  ),
+  '64x32': sheetsFor(
+    'trout-ai',
+    '64x32',
+    64,
+    32,
+    require('../../assets/trout-ai/64x32/idle-sheet.png'),
+    require('../../assets/trout-ai/64x32/swim-sheet.png'),
+    require('../../assets/trout-ai/64x32/turn-sheet.png')
+  ),
+  '96x48': sheetsFor(
+    'trout-ai',
+    '96x48',
+    96,
+    48,
+    require('../../assets/trout-ai/96x48/idle-sheet.png'),
+    require('../../assets/trout-ai/96x48/swim-sheet.png'),
+    require('../../assets/trout-ai/96x48/turn-sheet.png')
+  ),
 };
 
-const bassAiSprites: Record<LabResolutionId, FishSprite> = {
-  "32x16": sprite("bass-ai-32x16", require("../../assets/bass-ai/fish-32x16.png"), 32, 16),
-  "48x24": sprite("bass-ai-48x24", require("../../assets/bass-ai/fish-48x24.png"), 48, 24),
-  "64x32": sprite("bass-ai-64x32", require("../../assets/bass-ai/fish-64x32.png"), 64, 32),
-  "96x48": sprite("bass-ai-96x48", require("../../assets/bass-ai/fish-96x48.png"), 96, 48),
-};
-
-const troutAiSprites: Record<LabResolutionId, FishSprite> = {
-  "32x16": sprite("trout-ai-32x16", require("../../assets/trout-ai/fish-32x16.png"), 32, 16),
-  "48x24": sprite("trout-ai-48x24", require("../../assets/trout-ai/fish-48x24.png"), 48, 24),
-  "64x32": sprite("trout-ai-64x32", require("../../assets/trout-ai/fish-64x32.png"), 64, 32),
-  "96x48": sprite("trout-ai-96x48", require("../../assets/trout-ai/fish-96x48.png"), 96, 48),
+const sharkAiSheets: Record<LabResolutionId, SampleActionSheets> = {
+  '32x16': sheetsFor(
+    'shark-ai',
+    '32x16',
+    32,
+    16,
+    require('../../assets/shark-ai/32x16/idle-sheet.png'),
+    require('../../assets/shark-ai/32x16/swim-sheet.png'),
+    require('../../assets/shark-ai/32x16/turn-sheet.png')
+  ),
+  '48x24': sheetsFor(
+    'shark-ai',
+    '48x24',
+    48,
+    24,
+    require('../../assets/shark-ai/48x24/idle-sheet.png'),
+    require('../../assets/shark-ai/48x24/swim-sheet.png'),
+    require('../../assets/shark-ai/48x24/turn-sheet.png')
+  ),
+  '64x32': sheetsFor(
+    'shark-ai',
+    '64x32',
+    64,
+    32,
+    require('../../assets/shark-ai/64x32/idle-sheet.png'),
+    require('../../assets/shark-ai/64x32/swim-sheet.png'),
+    require('../../assets/shark-ai/64x32/turn-sheet.png')
+  ),
+  '96x48': sheetsFor(
+    'shark-ai',
+    '96x48',
+    96,
+    48,
+    require('../../assets/shark-ai/96x48/idle-sheet.png'),
+    require('../../assets/shark-ai/96x48/swim-sheet.png'),
+    require('../../assets/shark-ai/96x48/turn-sheet.png')
+  ),
 };
 
 export const fishSamples: FishSample[] = [
   {
-    id: "teal",
-    name: "Teal (placeholder)",
-    description: "Original fictional fish — simple teal body",
-    sprites: tealSprites,
+    id: 'bass-ai',
+    name: 'Bass AI (Grok)',
+    description: '大嘴黑鱸 — per-action AI sheets',
+    sheets: bassAiSheets,
   },
   {
-    id: "bass",
-    name: "Largemouth bass",
-    description: "大嘴黑鱸 — mottling, big jaw, dual dorsal",
-    sprites: bassSprites,
+    id: 'trout-ai',
+    name: 'Trout AI (Grok)',
+    description: 'Rainbow trout — per-action AI sheets',
+    sheets: troutAiSheets,
   },
   {
-    id: "bass-ai",
-    name: "Bass AI (Grok)",
-    description: "大嘴黑鱸 — grok-imagine-image-2.0 pixel art sheets",
-    sprites: bassAiSprites,
-  },
-  {
-    id: "trout-ai",
-    name: "Trout AI (Grok)",
-    description: "Rainbow trout — grok-imagine-image-2.0 pixel art sheets",
-    sprites: troutAiSprites,
+    id: 'shark-ai',
+    name: 'Shark AI (Grok)',
+    description: 'Reef shark — per-action AI sheets',
+    sheets: sharkAiSheets,
   },
 ];
 
 export const samplesById: Record<LabSampleId, FishSample> = {
-  teal: fishSamples[0],
-  bass: fishSamples[1],
-  "bass-ai": fishSamples[2],
-  "trout-ai": fishSamples[3],
+  'bass-ai': fishSamples[0],
+  'trout-ai': fishSamples[1],
+  'shark-ai': fishSamples[2],
 };
 
-/** @deprecated Prefer samplesById + resolution; kept for older imports. */
-export const fictionalFishSprite = tealSprites["48x24"];
+/** Idle variants on idle-sheet.png */
+export const IDLE_VARIANTS: {
+  id: IdleVariantId;
+  startFrame: number;
+  frameCount: number;
+  mouth: 'closed' | 'open-close';
+  name: string;
+}[] = [
+  { id: 'idle1', startFrame: 0, frameCount: 4, mouth: 'closed', name: 'Idle 1' },
+  { id: 'idle2', startFrame: 4, frameCount: 6, mouth: 'open-close', name: 'Idle 2' },
+  { id: 'idle3', startFrame: 10, frameCount: 4, mouth: 'closed', name: 'Idle 3' },
+];
 
-export const idleClip: AnimationClip = {
-  id: "idle",
-  name: "Idle",
-  kind: "stance",
-  startFrame: 0,
-  frameCount: 4,
-  fps: 8,
-  loop: true,
-  /** Rest pose — shared with swim0 / turn0 */
-  neutralLocalFrame: 0,
-};
+export function pickRandomIdleVariant(): IdleVariantId {
+  const i = Math.floor(Math.random() * IDLE_VARIANTS.length);
+  return IDLE_VARIANTS[i].id;
+}
+
+export function getIdleVariantClip(variantId: IdleVariantId): AnimationClip {
+  const v = IDLE_VARIANTS.find((x) => x.id === variantId) ?? IDLE_VARIANTS[0];
+  return {
+    id: v.id,
+    name: v.name,
+    kind: 'stance',
+    action: 'idle',
+    startFrame: v.startFrame,
+    frameCount: v.frameCount,
+    fps: 8,
+    loop: true,
+    neutralLocalFrame: SHARED_NEUTRAL_LOCAL_FRAME,
+    mouth: v.mouth,
+  };
+}
 
 export const swimClip: AnimationClip = {
-  id: "swim",
-  name: "Swim",
-  kind: "stance",
-  startFrame: 4,
-  frameCount: 6,
-  /** ~100ms/frame ≈ 10 fps (spec starting point) */
+  id: 'swim',
+  name: 'Swim',
+  kind: 'stance',
+  action: 'swim',
+  startFrame: 0,
+  frameCount: SWIM_SHEET_FRAMES,
   fps: 10,
   loop: true,
-  /** swim0 (and swim5 when AI-authored) = shared rest — handoff waits here */
-  neutralLocalFrame: 0,
+  neutralLocalFrame: SHARED_NEUTRAL_LOCAL_FRAME,
 };
 
 export const turnClip: AnimationClip = {
-  id: "turn",
-  name: "Turn",
-  kind: "action",
-  startFrame: 10,
-  frameCount: 5,
+  id: 'turn',
+  name: 'Turn',
+  kind: 'action',
+  action: 'turn',
+  startFrame: 0,
+  frameCount: TURN_SHEET_FRAMES,
   fps: 8,
   loop: false,
   frameDuration: [120, 120, 140, 120, 120],
-  /** turn0 = entry rest (right); last frame = exit rest (left) */
-  neutralLocalFrame: 0,
+  neutralLocalFrame: SHARED_NEUTRAL_LOCAL_FRAME,
   flipFacingOnComplete: true,
 };
 
 export const clipsById: Record<string, AnimationClip> = {
-  idle: idleClip,
+  idle1: getIdleVariantClip('idle1'),
+  idle2: getIdleVariantClip('idle2'),
+  idle3: getIdleVariantClip('idle3'),
   swim: swimClip,
   turn: turnClip,
 };
 
-/** Stance registry — add new looping poses here. */
-export const LAB_STANCES: { id: LabStanceId; clip: AnimationClip }[] = [
-  { id: "idle", clip: idleClip },
-  { id: "swim", clip: swimClip },
+export const LAB_STANCES: { id: LabStanceId; label: string }[] = [
+  { id: 'idle', label: 'Idle' },
+  { id: 'swim', label: 'Swim' },
 ];
 
-/** Action registry — add one-shot poses (feed/surface/…) here as sheets grow. */
 export const LAB_ACTIONS: { id: LabActionId; clip: AnimationClip }[] = [
-  { id: "turn", clip: turnClip },
+  { id: 'turn', clip: turnClip },
 ];
 
 export const LAB_FPS_OPTIONS = [6, 8, 10, 12] as const;
 export const LAB_SCALE_OPTIONS = [4, 6, 8, 12] as const;
 
-export function getSprite(sampleId: LabSampleId, resolutionId: LabResolutionId): FishSprite {
-  return samplesById[sampleId].sprites[resolutionId];
+export function getActionSheet(
+  sampleId: LabSampleId,
+  resolutionId: LabResolutionId,
+  action: 'idle' | 'swim' | 'turn'
+): ActionSheet {
+  return samplesById[sampleId].sheets[resolutionId][action];
 }
 
-export function getStanceClip(stanceId: LabStanceId): AnimationClip {
-  return clipsById[stanceId];
+/** @deprecated Use getActionSheet + clip.action */
+export function getSprite(sampleId: LabSampleId, resolutionId: LabResolutionId): ActionSheet {
+  return getActionSheet(sampleId, resolutionId, 'swim');
+}
+
+export function getStanceClip(
+  stanceId: LabStanceId,
+  idleVariant: IdleVariantId = 'idle1'
+): AnimationClip {
+  if (stanceId === 'idle') return getIdleVariantClip(idleVariant);
+  return swimClip;
 }
 
 export function getActionClip(actionId: LabActionId): AnimationClip {

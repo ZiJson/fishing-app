@@ -4,50 +4,61 @@ Isolated Expo playground for validating **pixel fish** sprite size, frame counts
 
 ## Purpose
 
-Answer whether a sheet-based pipeline (stance Idle/Swim + action Turn) feels right on device across resolutions and facing directions, whether a free aquarium with autonomous motion works from the same clips, and whether a future AI-generated fish can plug into the same `FishSprite` + `AnimationClip` + player path.
+Answer whether a **per-action sheet** pipeline (stance Idle/Swim + action Turn) feels right on device across resolutions and facing directions, whether a free aquarium with autonomous motion works from the same clips, and whether AI-generated fish plug into the same `ActionSheet` + `AnimationClip` + player path.
 
 ## Samples
 
 | Id | Name | Notes |
 | --- | --- | --- |
-| `teal` | Teal (placeholder) | Original simple fictional fish (procedural) |
-| `bass` | Largemouth bass / 大嘴黑鱸 | Procedural detail: mottling, large jaw, dual dorsal |
-| `bass-ai` | Bass AI (Grok) | `grok-imagine-image-2.0` pixel-art sheets (chroma-keyed) |
-| `trout-ai` | Trout AI (Grok) | Second AI species via `generate-ai-fish -- --species trout` |
+| `bass-ai` | Bass AI (Grok) | Largemouth bass / 大嘴黑鱸 — per-action AI sheets |
+| `trout-ai` | Trout AI (Grok) | Rainbow trout — per-action AI sheets |
+| `shark-ai` | Shark AI (Grok) | Reef shark — per-action AI sheets |
 
-## Resolutions
+Procedural teal/bass samples were removed; regenerate AI art with `generate-ai-fish`.
 
-Every sample ships a sheet at each size (same 15-frame clip map):
+## Asset layout (per-action sheets)
 
-| Id | Frame canvas | Sheet (15× row) |
-| --- | --- | --- |
-| `32x16` | 32×16 | 480×16 |
-| `48x24` | 48×24 (lab default) | 720×24 |
-| `64x32` | 64×32 | 960×32 |
-| `96x48` | 96×48 | 1440×48 |
+```
+assets/<sample-id>/<W>x<H>/
+  idle-sheet.png   # packed idle variants (idle1 + idle2 + idle3)
+  swim-sheet.png
+  turn-sheet.png
+```
 
-Paths: `assets/<sample>/fish-<W>x<H>.png`  
-Legacy: `assets/fish.png` = teal 48×24 (first-lab path).
+| Id | Frame canvas |
+| --- | --- |
+| `32x16` | 32×16 |
+| `48x24` | 48×24 (lab default) |
+| `64x32` | 64×32 |
+| `96x48` | 96×48 |
+
+### Idle sheet packing
+
+| Variant | Sheet indices | Frames | Mouth |
+| --- | --- | --- | --- |
+| idle1 | 0–3 | 4 | closed |
+| idle2 | 4–9 | 6 | open-close |
+| idle3 | 10–13 | 4 | closed |
+
+Swim sheet: 6 frames · Turn sheet: 5 frames.
 
 ## Shared animation map
 
-Procedural teal/bass: `scripts/generate-sprite-sheet.py` (pure Python, no PIL).  
-AI fish (any species): `scripts/generate-ai-fish-sheets.py` (needs `XAI_API_KEY`, pillow).  
-Bass alias: `scripts/generate-ai-bass-sheets.py` → `--species bass`.
+AI fish: `scripts/generate-ai-fish-sheets.py` (needs `XAI_API_KEY`, pillow).
 
-| Clip | Kind | Frames | Sheet indices | Default FPS | Loop |
+| Clip | Kind | Sheet | Frames | Default FPS | Loop |
 | --- | --- | --- | --- | --- | --- |
-| Idle | stance 常駐 | 4 | 0–3 | 8 | yes |
-| Swim | stance 常駐 | 6 | 4–9 | 10 (~100 ms/frame) | yes |
-| Turn | action 一般 | 5 | 10–14 | 8 (+ optional `frameDuration`) | no |
+| Idle 1/2/3 | stance 常駐 | idle-sheet | 4 / 6 / 4 | 8 | yes |
+| Swim | stance 常駐 | swim-sheet | 6 | 10 | yes |
+| Turn | action 一般 | turn-sheet | 5 | 8 (+ optional `frameDuration`) | no |
 
-Turn sequence: right → SE → front → SW → left. Same frame counts for all samples.
+Turn sequence: right → SE → front → SW → left.
 
-**Facing:** sheets are authored facing **right**. Lab **Left / Right** flips the player with `scaleX: -1` (nearest-neighbor friendly; no duplicate sheets).
+**Facing:** sheets are authored facing **right**. Lab **Left / Right** flips the player with `scaleX: -1`.
 
-**Stance / action:** Idle & Swim are mutually switchable stances (default Idle). Turn is a one-shot action — while it plays, further actions are ignored; stance taps are queued until Turn ends; Turn flips facing on complete, then resumes the current (or queued) stance. Register new poses in `LAB_STANCES` / `LAB_ACTIONS` with `kind: "stance" | "action"`.
+**Stance / action:** Idle & Swim are mutually switchable stances (default Swim). Entering Idle picks a random idle1/2/3 variant. Turn is a one-shot action — while it plays, further actions are ignored; stance taps are queued until Turn ends; Turn flips facing on complete, then resumes the current (or queued) stance.
 
-**Neutral handoff:** every clip’s `neutralLocalFrame` (default **0**) is the shared rest pose (authored as sheet frame 0 / idle0). Before stance↔stance or starting an action, the lab waits until the current clip lands on that frame (e.g. finish the swim tail cycle back to swim0) so Swim→Turn is never mid-wag. AI sheets: swim0/swim5/turn0 match idle0; turn4 is the left-facing exit rest.
+**Neutral handoff:** every clip/variant’s `neutralLocalFrame` (default **0**) is the shared rest pose. Before stance↔stance or starting an action, the lab waits until the current clip lands on that frame so Swim→Turn is never mid-wag. AI sheets: each action/variant local frame 0 matches master rest; swim last returns to rest; turn last is left-facing exit rest.
 
 Metadata: `src/data/fish-sheet.ts`. Types: `src/types/entities.ts`.
 
@@ -60,25 +71,22 @@ npm start
 # then press w / i / a, or scan the QR with Expo Go
 ```
 
-Scripts: `npm run web` · `npm run typecheck` · `npm run generate-sheet` · `npm run generate-ai-fish` · `npm run generate-ai-bass`
+Scripts: `npm run web` · `npm run typecheck` · `npm run generate-ai-fish`
 
 ### AI species generator
 
 ```bash
-# Built-in presets
 npm run generate-ai-fish -- --list-presets
-npm run generate-ai-fish -- --species bass          # → assets/bass-ai/
-npm run generate-ai-fish -- --species trout         # → assets/trout-ai/
+npm run generate-ai-fish -- --species bass --from-reference   # → assets/bass-ai/
+npm run generate-ai-fish -- --species trout --from-reference  # → assets/trout-ai/
+npm run generate-ai-fish -- --species shark                   # → assets/shark-ai/
 
 # Free-form species
 npm run generate-ai-fish -- --species "bluegill" --sample-id bluegill-ai \
   --prompt-extra "olive body, dark vertical bars, large dark opercular spot"
-
-# Alias (same as --species bass)
-npm run generate-ai-bass
 ```
 
-Requires env `XAI_API_KEY`. Raw intermediates: `scripts/_ai_<sample-id>_raw/` (gitignored).
+Requires env `XAI_API_KEY`. Raw intermediates: `scripts/_ai_<sample-id>_raw/` (gitignored). Bass/trout default to `--from-reference` when prior raw/legacy art exists.
 
 ## Modes
 
@@ -86,10 +94,10 @@ Top tabs: **Playground** (`/`) · **Aquarium** (`/aquarium`)
 
 ### Playground UI
 
-- **Fish sample:** Teal / Bass 大嘴黑鱸 / Bass AI / Trout AI
+- **Fish sample:** Bass AI / Trout AI / Shark AI
 - **Resolution:** 32×16 / 48×24 / 64×32 / 96×48
 - **Facing:** ← Left / Right → (`scaleX` mirror)
-- **Stance 常駐:** Idle / Swim (default Idle; switches settle to neutral first)
+- **Stance 常駐:** Idle / Swim (switches settle to neutral first; Idle picks random variant)
 - **Action 一般:** Turn (settles stance to neutral, then plays; locked while pending/playing)
 - FPS: 6 / 8 / 10 / 12
 - Scale: 4× / 6× / 8× / 12× (auto-caps a bit when picking large canvases)
@@ -97,17 +105,17 @@ Top tabs: **Playground** (`/`) · **Aquarium** (`/aquarium`)
 
 ### Aquarium (Free mode)
 
-Fully autonomous fish in a simple 2D tank — no manual stance/action controls. Cruises, occasional speed bursts, short idles, turns at walls or randomly, using Idle/Swim/Turn + neutral handoffs. Swim anim FPS scales with horizontal speed (cruise baseline 10; burst faster; idle slower). Sample/resolution chips only. Default sample: Bass AI.
+Fully autonomous fish in a simple 2D tank — no manual stance/action controls. Cruises, occasional speed bursts, short idles (random idle variant), turns at walls or randomly, using Idle/Swim/Turn + neutral handoffs. Swim anim FPS scales with horizontal speed (cruise baseline 10; burst faster; idle slower). Sample/resolution chips only. Default sample: Bass AI.
 
 ## Runtime sheet usage
 
-`SpritePlayer` clips a horizontal strip:
+`SpritePlayer` clips a horizontal strip from the **active action sheet**:
 
 1. Viewport = `frameWidth × scale` × `frameHeight × scale`, `overflow: "hidden"`.
 2. Sheet drawn scaled; `translateX = -sheetFrame * frameWidth * scale`.
 3. Optional outer `scaleX: -1` when facing left.
 4. `useSpriteAnimation` advances the active stance or action clip with `setTimeout` (`onComplete` for actions).
-5. Sample/resolution change picks another `FishSprite` via `getSprite(sample, resolution)`.
+5. Sample/resolution/action change picks the matching sheet via `getActionSheet(sample, resolution, action)`.
 
 ## Nearest-neighbor
 
@@ -118,8 +126,8 @@ Fully autonomous fish in a simple 2D tank — no manual stance/action controls. 
 
 ## How to add a sample or resolution
 
-1. Generate or drop PNG strips under `assets/<sample>/` (AI: `npm run generate-ai-fish -- --species …`).
-2. Register sheets in `src/data/fish-sheet.ts` (`FishSample.sprites` + `fishSamples`).
+1. Generate PNGs under `assets/<sample>/<W>x<H>/{idle,swim,turn}-sheet.png`.
+2. Register sheets in `src/data/fish-sheet.ts` (`FishSample.sheets` + `fishSamples`).
 3. Extend `LabSampleId` / lab control chips if needed.
 
 ## Isolation

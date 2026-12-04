@@ -1,9 +1,9 @@
-import { Link, usePathname } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Link, usePathname } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 const MODES = [
-  { href: "/", label: "Playground", match: (p: string) => p === "/" || p === "" },
-  { href: "/aquarium", label: "Aquarium", match: (p: string) => p.startsWith("/aquarium") },
+  { href: '/', label: 'Playground', match: (p: string) => p === '/' || p === '' },
+  { href: '/aquarium', label: 'Aquarium', match: (p: string) => p.startsWith('/aquarium') },
 ] as const;
 
 /**
@@ -23,7 +23,9 @@ export function ModeTabs() {
               accessibilityRole="tab"
               accessibilityState={{ selected }}
             >
-              <Text style={StyleSheet.flatten([styles.tabText, selected && styles.tabTextSelected])}>
+              <Text
+                style={StyleSheet.flatten([styles.tabText, selected && styles.tabTextSelected])}
+              >
                 {m.label}
               </Text>
             </Pressable>
@@ -36,7 +38,7 @@ export function ModeTabs() {
 
 const styles = StyleSheet.create({
   row: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 8,
     marginBottom: 4,
   },
@@ -44,17 +46,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: "#d9ebe8",
+    backgroundColor: '#d9ebe8',
   },
   tabSelected: {
-    backgroundColor: "#1a3335",
+    backgroundColor: '#1a3335',
   },
   tabText: {
     fontSize: 14,
-    fontWeight: "600",
-    color: "#1a3335",
+    fontWeight: '600',
+    color: '#1a3335',
   },
   tabTextSelected: {
-    color: "#e8f6f4",
+    color: '#e8f6f4',
   },
 });

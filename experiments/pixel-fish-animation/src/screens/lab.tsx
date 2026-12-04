@@ -1,33 +1,36 @@
-import { useCallback, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useCallback, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { LabControls } from "@/components/lab-controls";
-import { ModeTabs } from "@/components/mode-tabs";
-import { SpritePlayer } from "@/components/sprite-player";
+import { LabControls } from '@/components/lab-controls';
+import { ModeTabs } from '@/components/mode-tabs';
+import { SpritePlayer } from '@/components/sprite-player';
 import {
   DEFAULT_RESOLUTION,
   DEFAULT_SAMPLE,
   DEFAULT_STANCE,
   getActionClip,
-  getSprite,
+  getActionSheet,
   getStanceClip,
+  pickRandomIdleVariant,
   samplesById,
-} from "@/data/fish-sheet";
-import { useSpriteAnimation } from "@/hooks/use-sprite-animation";
+} from '@/data/fish-sheet';
+import { useSpriteAnimation } from '@/hooks/use-sprite-animation';
 import type {
   AnimationClip,
+  IdleVariantId,
   LabActionId,
   LabFacing,
   LabResolutionId,
   LabSampleId,
   LabStanceId,
-} from "@/types/entities";
+} from '@/types/entities';
 
 export function LabScreen() {
   const [sample, setSample] = useState<LabSampleId>(DEFAULT_SAMPLE);
   const [resolution, setResolution] = useState<LabResolutionId>(DEFAULT_RESOLUTION);
   const [stance, setStance] = useState<LabStanceId>(DEFAULT_STANCE);
+  const [idleVariant, setIdleVariant] = useState<IdleVariantId>(() => pickRandomIdleVariant());
   /**
    * Desired stance while waiting for neutral handoff, or queued during an action.
    * Applied when the current clip reaches its rest pose / action completes.
@@ -36,31 +39,35 @@ export function LabScreen() {
   /** Action waiting for current stance to reach neutral before starting. */
   const [pendingAction, setPendingAction] = useState<LabActionId | null>(null);
   const [action, setAction] = useState<LabActionId | null>(null);
-  const [facing, setFacing] = useState<LabFacing>("right");
+  const [facing, setFacing] = useState<LabFacing>('right');
   const [fps, setFps] = useState(10);
   const [scale, setScale] = useState(8);
   const [playing, setPlaying] = useState(true);
 
   const activeClip = useMemo(
-    () => (action != null ? getActionClip(action) : getStanceClip(stance)),
-    [action, stance],
+    () => (action != null ? getActionClip(action) : getStanceClip(stance, idleVariant)),
+    [action, stance, idleVariant]
   );
-  const sprite = getSprite(sample, resolution);
+  const sprite = getActionSheet(sample, resolution, activeClip.action);
   const sampleMeta = samplesById[sample];
   /** Lock further general actions while one is playing or settling into start. */
   const actionLocked = action != null || pendingAction != null;
   const displayStance = pendingStance ?? stance;
   /** Wait out to rest pose before stance↔stance or starting an action. */
   const awaitNeutral =
-    action == null && (pendingAction != null || (pendingStance != null && pendingStance !== stance));
+    action == null &&
+    (pendingAction != null || (pendingStance != null && pendingStance !== stance));
 
   const finishAction = useCallback((finished: AnimationClip) => {
     // Exit frame is authored as rest facing the new heading; flip scaleX for stance sheets.
     if (finished.flipFacingOnComplete) {
-      setFacing((f) => (f === "right" ? "left" : "right"));
+      setFacing((f) => (f === 'right' ? 'left' : 'right'));
     }
     setPendingStance((queued) => {
-      if (queued != null) setStance(queued);
+      if (queued != null) {
+        if (queued === 'idle') setIdleVariant(pickRandomIdleVariant());
+        setStance(queued);
+      }
       return null;
     });
     setPendingAction(null);
@@ -81,11 +88,12 @@ export function LabScreen() {
       if (pendingStance != null && pendingStance !== stance) {
         const next = pendingStance;
         setPendingStance(null);
+        if (next === 'idle') setIdleVariant(pickRandomIdleVariant());
         setStance(next);
         setPlaying(true);
       }
     },
-    [pendingAction, pendingStance, stance],
+    [pendingAction, pendingStance, stance]
   );
 
   const { localFrame, sheetFrame, restart, isOnNeutral } = useSpriteAnimation({
@@ -112,7 +120,7 @@ export function LabScreen() {
       setPendingStance(id);
       setPlaying(true);
     },
-    [action, pendingAction, stance],
+    [action, pendingAction, stance]
   );
 
   const onActionPress = useCallback(
@@ -123,7 +131,7 @@ export function LabScreen() {
       setPendingAction(id);
       setPlaying(true);
     },
-    [action, pendingAction],
+    [action, pendingAction]
   );
 
   const onSampleChange = useCallback((id: LabSampleId) => {
@@ -134,8 +142,8 @@ export function LabScreen() {
   const onResolutionChange = useCallback((id: LabResolutionId) => {
     setResolution(id);
     // Drop scale a bit at larger canvases so the stage still fits on phone.
-    if (id === "96x48") setScale((s) => Math.min(s, 4));
-    else if (id === "64x32") setScale((s) => Math.min(s, 6));
+    if (id === '96x48') setScale((s) => Math.min(s, 4));
+    else if (id === '64x32') setScale((s) => Math.min(s, 6));
     setPlaying(true);
   }, []);
 
@@ -146,15 +154,15 @@ export function LabScreen() {
   const frameLabel = useMemo(() => {
     let mode: string;
     if (action != null) {
-      mode = `action ${activeClip.name}${pendingStance ? ` · queued ${pendingStance}` : ""}`;
+      mode = `action ${activeClip.name}${pendingStance ? ` · queued ${pendingStance}` : ''}`;
     } else if (pendingAction != null) {
-      mode = `stance ${activeClip.name} · settle→${pendingAction}${isOnNeutral ? "" : "…"}`;
+      mode = `stance ${activeClip.name} · settle→${pendingAction}${isOnNeutral ? '' : '…'}`;
     } else if (pendingStance != null && pendingStance !== stance) {
-      mode = `stance ${activeClip.name} · settle→${pendingStance}${isOnNeutral ? "" : "…"}`;
+      mode = `stance ${activeClip.name} · settle→${pendingStance}${isOnNeutral ? '' : '…'}`;
     } else {
       mode = `stance ${activeClip.name}`;
     }
-    return `${sampleMeta.name} · ${sprite.frameWidth}×${sprite.frameHeight} · ${mode} · ${localFrame + 1}/${activeClip.frameCount} · sheet #${sheetFrame} · face ${facing} · ${fps} fps · ${scale}×`;
+    return `${sampleMeta.name} · ${sprite.frameWidth}×${sprite.frameHeight} · ${activeClip.action}-sheet · ${mode} · ${localFrame + 1}/${activeClip.frameCount} · sheet #${sheetFrame} · face ${facing} · ${fps} fps · ${scale}×`;
   }, [
     action,
     pendingAction,
@@ -165,6 +173,7 @@ export function LabScreen() {
     sprite.frameWidth,
     sprite.frameHeight,
     activeClip.name,
+    activeClip.action,
     activeClip.frameCount,
     localFrame,
     sheetFrame,
@@ -180,14 +189,14 @@ export function LabScreen() {
           <ModeTabs />
           <Text style={styles.brand}>Pixel Fish Lab</Text>
           <Text style={styles.sub}>
-            Playground · facing · stance / action · neutral handoff
+            Playground · facing · stance / action · per-action sheets · neutral handoff
           </Text>
         </View>
 
         <View style={styles.stage}>
           <View style={styles.water}>
             <SpritePlayer
-              key={`${sample}-${resolution}`}
+              key={`${sample}-${resolution}-${activeClip.action}`}
               sprite={sprite}
               sheetFrame={sheetFrame}
               scale={scale}
@@ -195,8 +204,8 @@ export function LabScreen() {
             />
           </View>
           <Text style={styles.hint}>
-            {sampleMeta.description} · canvas {sprite.frameWidth}×{sprite.frameHeight} · sheet{" "}
-            {sprite.frameWidth * sprite.frameCount}×{sprite.frameHeight}
+            {sampleMeta.description} · canvas {sprite.frameWidth}×{sprite.frameHeight} ·{' '}
+            {activeClip.action}-sheet {sprite.frameWidth * sprite.frameCount}×{sprite.frameHeight}
           </Text>
         </View>
 
@@ -234,7 +243,7 @@ export function LabScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#e7f3f1",
+    backgroundColor: '#e7f3f1',
   },
   scroll: {
     paddingBottom: 32,
@@ -247,40 +256,40 @@ const styles = StyleSheet.create({
   },
   brand: {
     fontSize: 28,
-    fontWeight: "700",
-    color: "#143032",
+    fontWeight: '700',
+    color: '#143032',
     letterSpacing: -0.5,
   },
   sub: {
     fontSize: 14,
-    color: "#4a6a6c",
+    color: '#4a6a6c',
   },
   stage: {
-    alignItems: "center",
+    alignItems: 'center',
     paddingVertical: 20,
     gap: 12,
   },
   water: {
-    width: "100%",
+    width: '100%',
     maxWidth: 720,
     minHeight: 280,
     paddingVertical: 24,
     paddingHorizontal: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "visible",
-    backgroundColor: "#7eb8c4",
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'visible',
+    backgroundColor: '#7eb8c4',
     borderBottomWidth: 3,
-    borderBottomColor: "#5a9aaa",
+    borderBottomColor: '#5a9aaa',
   },
   hint: {
     fontSize: 12,
-    color: "#5a787a",
-    textAlign: "center",
+    color: '#5a787a',
+    textAlign: 'center',
     paddingHorizontal: 16,
   },
   controls: {
     paddingHorizontal: 20,
-    alignItems: "center",
+    alignItems: 'center',
   },
 });

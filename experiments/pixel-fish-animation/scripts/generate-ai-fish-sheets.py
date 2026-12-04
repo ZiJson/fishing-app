@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
-"""Generate AI pixel-art fish sheets via xAI grok-imagine-image-2.0.
+"""Generate per-action AI pixel-art fish sheets via xAI grok-imagine-image-2.0.
 
-Species-parameterized: any fish name / sample id. Bass is one preset.
+Layout under assets/<sample-id>/<W>x<H>/:
+  idle-sheet.png  — packed idle variants (idle1/idle2/idle3)
+  swim-sheet.png
+  turn-sheet.png
 
-Pipeline:
-  1. Text→image base fish (side view, facing right, chroma-key BG)
-  2. Image edits for Idle / Swim / Turn poses (same subject)
-  3. Chroma-key → RGBA, crop, nearest-neighbor downscale to lab canvases
-  4. Assemble horizontal 15-frame strips under assets/<sample-id>/
+Neutral contract: every clip/variant local frame 0 is the shared rest pose
+(same body as idle1 frame 0). Swim first+last and turn first match that rest;
+turn last is left-facing exit rest.
 
-Requires: XAI_API_KEY, pillow
-Never prints the API key.
+Requires: XAI_API_KEY, pillow. Never prints the API key.
 
 Examples:
   python3 scripts/generate-ai-fish-sheets.py --species bass
-  python3 scripts/generate-ai-fish-sheets.py --species "rainbow trout" --sample-id trout-ai
-  python3 scripts/generate-ai-fish-sheets.py --list-presets
-  npm run generate-ai-fish -- --species bass
+  python3 scripts/generate-ai-fish-sheets.py --species trout --from-reference
+  python3 scripts/generate-ai-fish-sheets.py --species shark
 """
 from __future__ import annotations
 
@@ -37,11 +36,18 @@ ROOT = Path(__file__).resolve().parents[1]
 API = "https://api.x.ai/v1/images"
 MODEL = "grok-imagine-image-2.0"
 
-# Lab canvases — at least 48×24 + one higher res; ship full set for UI parity
 RESOLUTIONS = [(32, 16), (48, 24), (64, 32), (96, 48)]
-FRAMES = 15  # 4 idle + 6 swim + 5 turn
 
-# Magenta chroma key (bright, uncommon on fish greens/silvers)
+# Idle variants packed left→right on idle-sheet
+IDLE_VARIANTS = [
+    {"id": "idle1", "frames": 4, "mouth": "closed"},
+    {"id": "idle2", "frames": 6, "mouth": "open-close"},
+    {"id": "idle3", "frames": 4, "mouth": "closed"},
+]
+SWIM_FRAMES = 6
+TURN_FRAMES = 5
+IDLE_SHEET_FRAMES = sum(v["frames"] for v in IDLE_VARIANTS)  # 14
+
 CHROMA = (255, 0, 255)
 CHROMA_TOL = 85
 NO_TEXT = (
@@ -49,7 +55,6 @@ NO_TEXT = (
     "anywhere in the image. Only the fish sprite on solid pure magenta #FF00FF."
 )
 
-# Built-in species presets: cli key → (display name, sample id, style paragraph)
 SPECIES_PRESETS: dict[str, tuple[str, str, str]] = {
     "bass": (
         "largemouth bass",
@@ -59,9 +64,7 @@ SPECIES_PRESETS: dict[str, tuple[str, str, str]] = {
         "dark lateral blotches, oversized jaw, spiny then soft dorsal fins, "
         "forked caudal fin, visible eye with dark iris. Hard chunky pixels, limited "
         "palette (~24 colors), crisp 1-pixel outline, no anti-aliasing, no blur, "
-        "no photorealism, no watercolor. Flat solid pure magenta #FF00FF background "
-        "filling the entire canvas behind the fish (chroma key). No text, no watermark, "
-        "no ground shadow, no water, no rocks, no other animals.",
+        "no photorealism. Flat solid pure magenta #FF00FF background (chroma key).",
     ),
     "trout": (
         "rainbow trout",
@@ -69,11 +72,17 @@ SPECIES_PRESETS: dict[str, tuple[str, str, str]] = {
         "16-bit era indie game pixel art sprite of one adult rainbow trout "
         "(Oncorhynchus mykiss). Silvery body with pink-magenta lateral stripe, "
         "small dark spots on back and dorsal/caudal fins, soft adipose fin hint, "
-        "forked tail, streamer-shaped profile. Hard chunky pixels, limited palette "
-        "(~24 colors), crisp 1-pixel outline, no anti-aliasing, no blur, no photorealism. "
-        "Flat solid pure magenta #FF00FF background filling the entire canvas behind "
-        "the fish (chroma key). No text, no watermark, no ground shadow, no water, "
-        "no rocks, no other animals.",
+        "forked tail. Hard chunky pixels, limited palette (~24 colors), crisp "
+        "1-pixel outline, no anti-aliasing. Flat solid pure magenta #FF00FF background.",
+    ),
+    "shark": (
+        "reef shark",
+        "shark-ai",
+        "16-bit era indie game pixel art sprite of one adult grey reef shark. "
+        "Sleek grey dorsal fading to white belly, pointed snout, tall triangular "
+        "dorsal fin, crescent caudal fin, visible eye, no cartoon smile. Hard chunky "
+        "pixels, limited palette (~24 colors), crisp 1-pixel outline, no anti-aliasing. "
+        "Flat solid pure magenta #FF00FF background (chroma key).",
     ),
 }
 
@@ -81,8 +90,7 @@ SPECIES_PRESETS: dict[str, tuple[str, str, str]] = {
 def slugify(name: str) -> str:
     s = name.strip().lower()
     s = re.sub(r"[^a-z0-9]+", "-", s)
-    s = re.sub(r"-+", "-", s).strip("-")
-    return s or "fish"
+    return re.sub(r"-+", "-", s).strip("-") or "fish"
 
 
 def api_key() -> str:
@@ -123,7 +131,7 @@ def generate(prompt: str, *, aspect_ratio: str = "2:1", quality: str = "medium")
         "quality": quality,
         "response_format": "b64_json",
     }
-    print(f"  generate… ({len(prompt)} chars prompt)")
+    print(f"  generate… ({len(prompt)} chars)")
     t0 = time.time()
     out = post_json("/generations", body)
     print(f"  done in {time.time() - t0:.1f}s")
@@ -153,7 +161,7 @@ def edit(
         "quality": quality,
         "response_format": "b64_json",
     }
-    print(f"  edit… ({len(prompt)} chars prompt)")
+    print(f"  edit… ({len(prompt)} chars)")
     t0 = time.time()
     out = post_json("/edits", body)
     print(f"  done in {time.time() - t0:.1f}s")
@@ -165,7 +173,6 @@ def edit(
 
 
 def chroma_key(img: Image.Image) -> Image.Image:
-    """Make near-magenta pixels transparent; scrub pink fringe."""
     rgba = img.convert("RGBA")
     px = rgba.load()
     w, h = rgba.size
@@ -193,33 +200,29 @@ def chroma_key(img: Image.Image) -> Image.Image:
         for x in range(w):
             if grow_px[x, y] > 180:
                 r, g, b, a = px[x, y]
-                if a and (
-                    (r >= 160 and b >= 140 and g < 160) or (r > g + 30 and b > g + 15)
-                ):
+                if a and ((r >= 160 and b >= 140 and g < 160) or (r > g + 30 and b > g + 15)):
                     px[x, y] = (0, 0, 0, 0)
     return rgba
 
 
 def bbox_opaque(img: Image.Image, pad_frac: float = 0.06) -> tuple[int, int, int, int]:
-    alpha = img.split()[-1]
-    box = alpha.getbbox()
+    box = img.split()[-1].getbbox()
     if not box:
         return (0, 0, img.width, img.height)
     l, t, r, b = box
     pad_x = int((r - l) * pad_frac)
     pad_y = int((b - t) * pad_frac)
-    l = max(0, l - pad_x)
-    t = max(0, t - pad_y)
-    r = min(img.width, r + pad_x)
-    b = min(img.height, b + pad_y)
-    return (l, t, r, b)
+    return (
+        max(0, l - pad_x),
+        max(0, t - pad_y),
+        min(img.width, r + pad_x),
+        min(img.height, b + pad_y),
+    )
 
 
 def fit_frame(img: Image.Image, fw: int, fh: int) -> Image.Image:
-    """Crop to content, letterbox into fw×fh with NN downscale (crisp pixels)."""
     keyed = chroma_key(img)
-    box = bbox_opaque(keyed)
-    cropped = keyed.crop(box)
+    cropped = keyed.crop(bbox_opaque(keyed))
     margin = max(1, min(fw, fh) // 16)
     max_w, max_h = fw - 2 * margin, fh - 2 * margin
     scale = min(max_w / cropped.width, max_h / cropped.height)
@@ -227,15 +230,12 @@ def fit_frame(img: Image.Image, fw: int, fh: int) -> Image.Image:
     nh = max(1, int(round(cropped.height * scale)))
     scaled = cropped.resize((nw, nh), Image.Resampling.NEAREST)
     canvas = Image.new("RGBA", (fw, fh), (0, 0, 0, 0))
-    ox = (fw - nw) // 2
-    oy = (fh - nh) // 2
-    canvas.alpha_composite(scaled, (ox, oy))
+    canvas.alpha_composite(scaled, ((fw - nw) // 2, (fh - nh) // 2))
     return canvas
 
 
 def assemble_sheet(frames: list[Image.Image], fw: int, fh: int) -> Image.Image:
-    assert len(frames) == FRAMES
-    sheet = Image.new("RGBA", (fw * FRAMES, fh), (0, 0, 0, 0))
+    sheet = Image.new("RGBA", (fw * len(frames), fh), (0, 0, 0, 0))
     for i, fr in enumerate(frames):
         sheet.alpha_composite(fr, (i * fw, 0))
     return sheet
@@ -252,245 +252,347 @@ def generic_base_style(species_name: str, extra: str | None) -> str:
     return (
         f"16-bit era indie game pixel art sprite of one adult {species_name}."
         f"{extra_bit} Hard chunky pixels, limited palette (~24 colors), crisp "
-        "1-pixel outline, no anti-aliasing, no blur, no photorealism, no watercolor. "
-        "Flat solid pure magenta #FF00FF background filling the entire canvas behind "
-        "the fish (chroma key). No text, no watermark, no ground shadow, no water, "
-        "no rocks, no other animals."
+        "1-pixel outline, no anti-aliasing, no photorealism. Flat solid pure magenta "
+        "#FF00FF background (chroma key). No text, watermark, shadow, water, or extras."
     )
 
 
-def pose_prompts(species_label: str) -> list[tuple[str, str]]:
-    """Idle / Swim / Turn edit prompts parameterized by species label.
-
-    Neutral handoff contract (lab waits on local frame 0 before clip switches):
-      idle0 = master rest pose (shared visual)
-      swim0 + swim5 = identical to idle0 (rest; no mid-wag)
-      turn0 = identical to idle0 (entry rest, facing right)
-      turn4 = mirror of idle0 facing LEFT (exit rest)
-    """
-    fish = species_label
-    neutral = (
-        f"NEUTRAL REST POSE for {fish}: FULL SIDE VIEW facing RIGHT, body perfectly level, "
-        "spine straight (no S-curve), caudal fin centered/relaxed (not bent up or down), "
-        "pectoral and dorsal fins relaxed, mouth slightly closed, same crop scale and "
-        "pixel-art identity. This is the shared default frame for clip handoffs."
+def neutral_desc(fish: str) -> str:
+    return (
+        f"NEUTRAL REST POSE for {fish}: FULL SIDE VIEW facing RIGHT, body level, "
+        "spine straight (no S-curve), caudal fin centered/relaxed, pectoral and dorsal "
+        "fins relaxed, mouth closed, same crop scale and pixel-art identity. Shared "
+        "default frame for clip handoffs."
     )
-    return [
+
+
+def find_reference(sample_id: str) -> Image.Image | None:
+    """Prefer prior raw base/idle0; else first frame of legacy combined sheet."""
+    raw = ROOT / "scripts" / f"_ai_{sample_id}_raw"
+    for name in ("base.png", "idle0.png", "neutral.png"):
+        p = raw / name
+        if p.is_file():
+            print(f"  reference: {p.relative_to(ROOT)}")
+            return Image.open(p).convert("RGBA")
+    legacy = ROOT / "assets" / sample_id / "fish-96x48.png"
+    if legacy.is_file():
+        print(f"  reference: legacy sheet {legacy.relative_to(ROOT)} (frame 0)")
+        im = Image.open(legacy).convert("RGBA")
+        return im.crop((0, 0, 96, 48)).resize((1408, 704), Image.Resampling.NEAREST)
+    # New per-action path
+    idle = ROOT / "assets" / sample_id / "96x48" / "idle-sheet.png"
+    if idle.is_file():
+        print(f"  reference: {idle.relative_to(ROOT)} (frame 0)")
+        im = Image.open(idle).convert("RGBA")
+        return im.crop((0, 0, 96, 48)).resize((1408, 704), Image.Resampling.NEAREST)
+    return None
+
+
+def pose_jobs(fish: str) -> list[tuple[str, str]]:
+    """Ordered (name, prompt) for all frames to generate."""
+    n = neutral_desc(fish)
+    jobs: list[tuple[str, str]] = []
+
+    # idle1 (4) — closed mouth, master neutral at 0
+    jobs.append(
         (
-            "idle0",
-            f"Edit into the MASTER {neutral} Keep solid pure magenta #FF00FF background."
+            "idle1_0",
+            f"Edit into MASTER {n} Magenta #FF00FF background." + NO_TEXT,
+        )
+    )
+    jobs.append(
+        (
+            "idle1_1",
+            f"Idle1 variant of {fish}: facing RIGHT, slight dorsal lift, mouth CLOSED, "
+            "near-neutral. Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+    jobs.append(
+        (
+            "idle1_2",
+            f"Idle1 variant of {fish}: facing RIGHT, pectoral tip down, mouth CLOSED. "
+            "Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+    jobs.append(
+        (
+            "idle1_3",
+            f"Idle1 variant of {fish}: facing RIGHT, settle toward neutral, mouth CLOSED. "
+            "Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+
+    # idle2 (6) — open/close mouth; local 0 = neutral
+    jobs.append(
+        (
+            "idle2_0",
+            f"CRITICAL: idle2 start MUST MATCH master neutral. {n} Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+    jobs.append(
+        (
+            "idle2_1",
+            f"Idle2 mouth cycle: {fish} facing RIGHT, jaw beginning to open. Magenta #FF00FF."
             + NO_TEXT,
-        ),
+        )
+    )
+    jobs.append(
         (
-            "idle1",
-            f"Edit idle variation from the same {fish}: facing RIGHT, dorsal fin lifted slightly, "
-            "subtle gill flare, still nearly the neutral rest pose. Magenta #FF00FF background. "
-            "Same pixel style and framing." + NO_TEXT,
-        ),
+            "idle2_2",
+            f"Idle2 mouth cycle: {fish} facing RIGHT, mouth OPEN mid. Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+    jobs.append(
         (
-            "idle2",
-            f"Edit idle variation: same {fish} facing RIGHT, pectoral fin angled down slightly, "
-            "tail tip barely nudged (still close to neutral). Magenta #FF00FF background."
+            "idle2_3",
+            f"Idle2 mouth cycle: {fish} facing RIGHT, mouth wide open briefly. Magenta #FF00FF."
             + NO_TEXT,
-        ),
+        )
+    )
+    jobs.append(
         (
-            "idle3",
-            f"Edit idle variation: same {fish} facing RIGHT, fins settle back toward neutral rest, "
-            "tiny jaw open. Magenta #FF00FF background. Same framing." + NO_TEXT,
-        ),
+            "idle2_4",
+            f"Idle2 mouth cycle: {fish} facing RIGHT, mouth closing. Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+    jobs.append(
         (
-            "swim0",
-            f"CRITICAL: first swim frame must MATCH the master neutral rest pose exactly. {neutral} "
-            "Do NOT bend the tail yet — this is the swim cycle start/rest for handoffs. "
-            "Magenta #FF00FF background." + NO_TEXT,
-        ),
-        (
-            "swim1",
-            f"Edit swim stroke from neutral: {fish} facing RIGHT, caudal fin bent UP, "
-            "body slight S-curve. Magenta #FF00FF background. Same pixel fish identity."
+            "idle2_5",
+            f"CRITICAL: idle2 end returns to neutral (mouth CLOSED). {n} Magenta #FF00FF."
             + NO_TEXT,
-        ),
+        )
+    )
+
+    # idle3 (4) — closed mouth, fin focus; local 0 = neutral
+    jobs.append(
         (
-            "swim2",
-            f"Edit swim stroke: {fish} facing RIGHT, caudal fin mid-up, body pushed forward. "
-            "Magenta #FF00FF background. Same pixel style." + NO_TEXT,
-        ),
+            "idle3_0",
+            f"CRITICAL: idle3 start MUST MATCH master neutral. {n} Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+    jobs.append(
         (
-            "swim3",
-            f"Edit swim stroke: {fish} facing RIGHT, caudal fin bent strongly DOWN, body gentle "
-            "S-curve. Keep centered side-view framing. Magenta #FF00FF background."
+            "idle3_1",
+            f"Idle3 fin idle: {fish} facing RIGHT, mouth CLOSED, soft dorsal wave. Magenta #FF00FF."
             + NO_TEXT,
-        ),
+        )
+    )
+    jobs.append(
         (
-            "swim4",
-            f"Edit swim stroke: {fish} facing RIGHT, caudal fin mid-down returning toward center. "
-            "Magenta #FF00FF background. Same pixel style." + NO_TEXT,
-        ),
-        (
-            "swim5",
-            f"CRITICAL: last swim frame must RETURN to the master neutral rest pose (same as swim0/"
-            f"idle0). {neutral} Magenta #FF00FF background." + NO_TEXT,
-        ),
-        (
-            "turn0",
-            f"CRITICAL: turn START must MATCH the master neutral rest pose. {neutral} "
-            "Solid pure magenta #FF00FF fills all empty space." + NO_TEXT,
-        ),
-        (
-            "turn1",
-            "Change the pose to a three-quarter turn toward the camera (southeast): body "
-            f"foreshortened, head angled toward viewer but still more right than left. "
-            f"Same pixel-art {fish}. Solid magenta #FF00FF background." + NO_TEXT,
-        ),
-        (
-            "turn2",
-            "Change the pose to FRONT VIEW facing the camera: narrow head-on silhouette, "
-            f"both eyes, mouth visible. Same pixel-art {fish}. Magenta #FF00FF background."
+            "idle3_2",
+            f"Idle3 fin idle: {fish} facing RIGHT, mouth CLOSED, pectoral flick. Magenta #FF00FF."
             + NO_TEXT,
-        ),
+        )
+    )
+    jobs.append(
         (
-            "turn3",
-            "Change the pose to three-quarter turn away (southwest): mostly facing left-ish, "
-            f"body foreshortened. Same pixel-art {fish}. Magenta #FF00FF background."
-            + NO_TEXT,
-        ),
+            "idle3_3",
+            f"Idle3 settle to neutral, mouth CLOSED. {n} Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+
+    # swim (6)
+    jobs.append(
         (
-            "turn4",
-            f"CRITICAL: turn END is the EXIT NEUTRAL — same rest body as idle0 but FULL SIDE VIEW "
-            f"facing LEFT (heading left), body level, caudal fin centered/relaxed, fins settled. "
-            f"Same pixel-art {fish} identity and crop scale. Solid magenta #FF00FF background."
+            "swim_0",
+            f"CRITICAL: swim start = master neutral (no wag yet). {n} Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+    jobs.append(
+        (
+            "swim_1",
+            f"Swim: {fish} facing RIGHT, caudal UP, slight S-curve. Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+    jobs.append(
+        (
+            "swim_2",
+            f"Swim: {fish} facing RIGHT, caudal mid-up. Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+    jobs.append(
+        (
+            "swim_3",
+            f"Swim: {fish} facing RIGHT, caudal strongly DOWN. Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+    jobs.append(
+        (
+            "swim_4",
+            f"Swim: {fish} facing RIGHT, caudal mid-down returning. Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+    jobs.append(
+        (
+            "swim_5",
+            f"CRITICAL: swim end returns to master neutral. {n} Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+
+    # turn (5)
+    jobs.append(
+        (
+            "turn_0",
+            f"CRITICAL: turn START = master neutral. {n} Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+    jobs.append(
+        (
+            "turn_1",
+            f"Turn SE three-quarter toward camera: {fish}, foreshortened. Magenta #FF00FF."
             + NO_TEXT,
-        ),
-    ]
+        )
+    )
+    jobs.append(
+        (
+            "turn_2",
+            f"Turn FRONT VIEW head-on: {fish}. Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+    jobs.append(
+        (
+            "turn_3",
+            f"Turn SW three-quarter left-ish: {fish}. Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+    jobs.append(
+        (
+            "turn_4",
+            f"CRITICAL: turn END = EXIT NEUTRAL facing LEFT, body level, fins relaxed "
+            f"(mirror of master rest). Same {fish} identity. Magenta #FF00FF." + NO_TEXT,
+        )
+    )
+    return jobs
 
 
 def resolve_species(args: argparse.Namespace) -> tuple[str, str, str]:
-    """Return (display_name, sample_id, base_style)."""
     key = args.species.strip().lower()
     if key in SPECIES_PRESETS and not args.prompt_extra and not args.sample_id:
-        name, sample_id, style = SPECIES_PRESETS[key]
-        return name, sample_id, style
-
-    # Custom or override path
+        return SPECIES_PRESETS[key]
     if key in SPECIES_PRESETS:
         name, default_id, style = SPECIES_PRESETS[key]
         sample_id = args.sample_id or default_id
         if args.prompt_extra:
             style = generic_base_style(name, args.prompt_extra)
         return name, sample_id, style
-
-    # Free-form species name
     name = args.species.strip()
-    sample_id = args.sample_id or f"{slugify(name)}-ai"
-    style = generic_base_style(name, args.prompt_extra)
-    return name, sample_id, style
+    return name, args.sample_id or f"{slugify(name)}-ai", generic_base_style(name, args.prompt_extra)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Generate AI pixel-art fish sprite sheets (Idle/Swim/Turn) via grok-imagine.",
-    )
+    p = argparse.ArgumentParser(description="Per-action AI fish sheets (idle/swim/turn).")
+    p.add_argument("--species", default="bass", help="Preset key or free-form name")
+    p.add_argument("--sample-id", default=None)
+    p.add_argument("--prompt-extra", default=None)
     p.add_argument(
-        "--species",
-        default="bass",
-        help='Species preset key (bass, trout) or free-form name (e.g. "bluegill"). Default: bass',
-    )
-    p.add_argument(
-        "--sample-id",
-        default=None,
-        help="Asset folder / lab sample id (default: preset id or <slug>-ai)",
-    )
-    p.add_argument(
-        "--prompt-extra",
-        default=None,
-        help="Extra visual traits appended into a generic base style (custom species)",
-    )
-    p.add_argument(
-        "--list-presets",
+        "--from-reference",
         action="store_true",
-        help="Print built-in species presets and exit",
+        help="Seed from existing raw/legacy art when available (bass/trout regen)",
     )
-    p.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Resolve paths/prompts and print plan without calling the API",
-    )
+    p.add_argument("--list-presets", action="store_true")
+    p.add_argument("--dry-run", action="store_true")
     return p.parse_args(argv)
 
 
-def run_generation(species_name: str, sample_id: str, base_style: str, *, dry_run: bool) -> None:
+def run_generation(
+    species_name: str,
+    sample_id: str,
+    base_style: str,
+    *,
+    from_reference: bool,
+    dry_run: bool,
+) -> None:
     raw_dir = ROOT / "scripts" / f"_ai_{sample_id}_raw"
-    out_dir = ROOT / "assets" / sample_id
-    meta_path = out_dir / "generation-meta.json"
-    prompts = pose_prompts(species_name)
+    out_root = ROOT / "assets" / sample_id
+    jobs = pose_jobs(species_name)
 
-    print(f"species={species_name!r} sample_id={sample_id!r}")
-    print(f"raw={raw_dir.relative_to(ROOT)} out={out_dir.relative_to(ROOT)}")
+    print(f"species={species_name!r} sample_id={sample_id!r} frames={len(jobs)}")
+    print(f"idle-sheet={IDLE_SHEET_FRAMES} swim={SWIM_FRAMES} turn={TURN_FRAMES}")
 
     if dry_run:
-        print("DRY RUN — no API calls")
-        print(f"base style ({len(base_style)} chars): {base_style[:160]}…")
-        print(f"poses: {[n for n, _ in prompts]}")
+        print("DRY RUN", [n for n, _ in jobs])
         return
 
     raw_dir.mkdir(parents=True, exist_ok=True)
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_root.mkdir(parents=True, exist_ok=True)
 
-    print("== Base generate ==")
-    base_prompt = (
-        f"{base_style} Straight side orthographic view, fish facing to the RIGHT, "
-        "centered, filling most of the frame horizontally. Single sprite only."
-    )
-    base = generate(base_prompt, aspect_ratio="2:1", quality="medium")
-    save_png(raw_dir / "base.png", base)
+    ref = find_reference(sample_id) if from_reference else None
+    print("== Base ==")
+    if ref is not None:
+        base = ref
+        save_png(raw_dir / "base.png", base)
+    else:
+        base_prompt = (
+            f"{base_style} Straight side orthographic view, fish facing RIGHT, "
+            "centered, filling most of the frame. Single sprite only."
+        )
+        base = generate(base_prompt)
+        save_png(raw_dir / "base.png", base)
 
-    raw_frames: list[Image.Image] = []
-    for name, prompt in prompts:
-        print(f"== Pose {name} ==")
-        src = base
-        framed = edit(src, prompt, aspect_ratio="2:1", quality="medium")
+    raw_by_name: dict[str, Image.Image] = {}
+    for name, prompt in jobs:
+        print(f"== {name} ==")
+        # Always edit from base for identity; neutral frames especially.
+        framed = edit(base, prompt)
         save_png(raw_dir / f"{name}.png", framed)
-        raw_frames.append(framed)
+        raw_by_name[name] = framed
 
-    assert len(raw_frames) == FRAMES
+    idle_names = [n for n, _ in jobs if n.startswith("idle")]
+    swim_names = [n for n, _ in jobs if n.startswith("swim_")]
+    turn_names = [n for n, _ in jobs if n.startswith("turn_")]
+    assert len(idle_names) == IDLE_SHEET_FRAMES
+    assert len(swim_names) == SWIM_FRAMES
+    assert len(turn_names) == TURN_FRAMES
 
     meta = {
         "model": MODEL,
         "species": species_name,
         "sampleId": sample_id,
-        "approach": (
-            "grok-imagine-image-2.0 text→image base + 15 image edits for Idle(4)/Swim(6)/Turn(5); "
-            "magenta chroma-key; nearest-neighbor fit into lab canvases; horizontal strip; "
-            "shared neutral rest pose on idle0/swim0/swim5/turn0 (+ turn4 exit-left rest)"
-        ),
+        "layout": "per-action sheets: idle-sheet / swim-sheet / turn-sheet",
         "neutral": {
             "sharedLocalFrame": 0,
-            "sheetFrame": 0,
             "notes": (
-                "idle0 master rest; swim0+swim5 match idle0; turn0 matches idle0; "
-                "turn4 = left-facing exit rest for flipFacingOnComplete handoff"
+                "idle1_0 master rest; each variant/swim/turn starts at local 0 = that rest; "
+                "swim last returns to rest; turn last = left-facing exit rest"
             ),
         },
-        "clips": {"idle": 4, "swim": 6, "turn": 5},
+        "idle": {
+            "sheet": "idle-sheet.png",
+            "variants": [],
+        },
+        "swim": {"sheet": "swim-sheet.png", "frameCount": SWIM_FRAMES},
+        "turn": {"sheet": "turn-sheet.png", "frameCount": TURN_FRAMES},
         "resolutions": [f"{w}x{h}" for w, h in RESOLUTIONS],
-        "frameCount": FRAMES,
     }
+    cursor = 0
+    for v in IDLE_VARIANTS:
+        meta["idle"]["variants"].append(
+            {
+                "id": v["id"],
+                "startFrame": cursor,
+                "frameCount": v["frames"],
+                "mouth": v["mouth"],
+                "neutralLocalFrame": 0,
+            }
+        )
+        cursor += v["frames"]
 
-    print("== Assemble sheets ==")
+    print("== Assemble per-action sheets ==")
     for fw, fh in RESOLUTIONS:
-        fitted = [fit_frame(im, fw, fh) for im in raw_frames]
-        sheet = assemble_sheet(fitted, fw, fh)
-        save_png(out_dir / f"fish-{fw}x{fh}.png", sheet)
+        res_dir = out_root / f"{fw}x{fh}"
+        idle_fitted = [fit_frame(raw_by_name[n], fw, fh) for n in idle_names]
+        swim_fitted = [fit_frame(raw_by_name[n], fw, fh) for n in swim_names]
+        turn_fitted = [fit_frame(raw_by_name[n], fw, fh) for n in turn_names]
+        save_png(res_dir / "idle-sheet.png", assemble_sheet(idle_fitted, fw, fh))
+        save_png(res_dir / "swim-sheet.png", assemble_sheet(swim_fitted, fw, fh))
+        save_png(res_dir / "turn-sheet.png", assemble_sheet(turn_fitted, fw, fh))
 
+    meta_path = out_root / "generation-meta.json"
     with open(meta_path, "w", encoding="utf-8") as fh:
         json.dump(meta, fh, indent=2)
         fh.write("\n")
     print(f"  wrote {meta_path.relative_to(ROOT)}")
     print("DONE")
-    print(
-        f"Lab tip: assets/{sample_id}/ sheets use shared neutral local frame 0 "
-        "(idle0/swim0/swim5/turn0; turn4 = left exit rest)."
-    )
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -499,8 +601,10 @@ def main(argv: list[str] | None = None) -> None:
         for key, (name, sample_id, _) in SPECIES_PRESETS.items():
             print(f"  {key:12} → {name}  (sample-id={sample_id})")
         return
-    species_name, sample_id, base_style = resolve_species(args)
-    run_generation(species_name, sample_id, base_style, dry_run=args.dry_run)
+    # Default: use reference for bass/trout regenerations when available
+    from_ref = args.from_reference or args.species.strip().lower() in {"bass", "trout"}
+    name, sample_id, style = resolve_species(args)
+    run_generation(name, sample_id, style, from_reference=from_ref, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":

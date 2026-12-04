@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { AnimationClip } from "@/types/entities";
+import type { AnimationClip } from '@/types/entities';
 
 type Options = {
   clip: AnimationClip;
@@ -54,8 +54,10 @@ export function useSpriteAnimation({
   const neutralFiredRef = useRef(false);
   const onCompleteRef = useRef(onComplete);
   const onNeutralRef = useRef(onNeutral);
-  onCompleteRef.current = onComplete;
-  onNeutralRef.current = onNeutral;
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+    onNeutralRef.current = onNeutral;
+  }, [onComplete, onNeutral]);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current != null) {
@@ -76,6 +78,8 @@ export function useSpriteAnimation({
     completedRef.current = false;
     neutralFiredRef.current = false;
     localRef.current = 0;
+    // Reset playhead when the active clip changes (intentional, not cascading sync).
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clip identity reset
     setLocalFrame(0);
   }, [clip.id]);
 
@@ -133,7 +137,6 @@ export function useSpriteAnimation({
     localFrame,
     sheetFrame,
     restart,
-    isComplete: !clip.loop && completedRef.current,
     isOnNeutral: localFrame === neutralIndex(clip),
   };
 }

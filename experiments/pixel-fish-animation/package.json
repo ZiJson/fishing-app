@@ -10,9 +10,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "generate-sheet": "python3 scripts/generate-sprite-sheet.py",
-    "generate-ai-fish": "python3 scripts/generate-ai-fish-sheets.py",
-    "generate-ai-bass": "python3 scripts/generate-ai-bass-sheets.py"
+    "generate-ai-fish": "python3 scripts/generate-ai-fish-sheets.py"
   },
   "dependencies": {
     "expo": "^58.0.26",

@@ -1,18 +1,12 @@
-import { useCallback, useState } from "react";
-import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useCallback, useState } from 'react';
+import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ModeTabs } from "@/components/mode-tabs";
-import { SpritePlayer } from "@/components/sprite-player";
-import {
-  DEFAULT_RESOLUTION,
-  fishSamples,
-  getSprite,
-  LAB_RESOLUTIONS,
-  samplesById,
-} from "@/data/fish-sheet";
-import { useAquariumFish } from "@/hooks/use-aquarium-fish";
-import type { LabResolutionId, LabSampleId } from "@/types/entities";
+import { ModeTabs } from '@/components/mode-tabs';
+import { SpritePlayer } from '@/components/sprite-player';
+import { DEFAULT_RESOLUTION, fishSamples, LAB_RESOLUTIONS, samplesById } from '@/data/fish-sheet';
+import { useAquariumFish } from '@/hooks/use-aquarium-fish';
+import type { LabResolutionId, LabSampleId } from '@/types/entities';
 
 function Chip({
   label,
@@ -37,14 +31,14 @@ function Chip({
 
 function sampleLabel(id: LabSampleId): string {
   switch (id) {
-    case "bass":
-      return "Bass";
-    case "bass-ai":
-      return "Bass AI";
-    case "trout-ai":
-      return "Trout AI";
+    case 'bass-ai':
+      return 'Bass AI';
+    case 'trout-ai':
+      return 'Trout AI';
+    case 'shark-ai':
+      return 'Shark AI';
     default:
-      return "Teal";
+      return id;
   }
 }
 
@@ -53,18 +47,18 @@ function sampleLabel(id: LabSampleId): string {
  * No manual stance/action controls; uses Idle/Swim/Turn + neutral handoffs.
  */
 export function AquariumScreen() {
-  const [sample, setSample] = useState<LabSampleId>("bass-ai");
+  const [sample, setSample] = useState<LabSampleId>('bass-ai');
   const [resolution, setResolution] = useState<LabResolutionId>(DEFAULT_RESOLUTION);
   const [tankW, setTankW] = useState(360);
   const [tankH, setTankH] = useState(280);
 
-  const sprite = getSprite(sample, resolution);
   const sampleMeta = samplesById[sample];
   // Slightly smaller default so the fish has room to cruise.
-  const scale = resolution === "96x48" ? 3 : resolution === "64x32" ? 4 : 6;
+  const scale = resolution === '96x48' ? 3 : resolution === '64x32' ? 4 : 6;
 
   const fish = useAquariumFish({
-    sprite,
+    sampleId: sample,
+    resolutionId: resolution,
     tankW,
     tankH,
     scale,
@@ -100,8 +94,8 @@ export function AquariumScreen() {
             ]}
           >
             <SpritePlayer
-              key={`${sample}-${resolution}`}
-              sprite={sprite}
+              key={`${sample}-${resolution}-${fish.activeClip.action}`}
+              sprite={fish.sprite}
               sheetFrame={fish.sheetFrame}
               scale={scale}
               facing={fish.facing}
@@ -110,8 +104,8 @@ export function AquariumScreen() {
         </View>
         <Text style={styles.hint}>
           {sampleMeta.name} · {fish.activeClip.name}
-          {fish.action ? " (action)" : ` · ${fish.phase}`} · {Math.round(fish.horizontalSpeed)} px/s ·{" "}
-          {fish.animFps} fps · face {fish.facing}
+          {fish.action ? ' (action)' : ` · ${fish.phase}`} · {fish.activeClip.action}-sheet ·{' '}
+          {Math.round(fish.horizontalSpeed)} px/s · {fish.animFps} fps · face {fish.facing}
         </Text>
       </View>
 
@@ -139,8 +133,8 @@ export function AquariumScreen() {
           ))}
         </View>
         <Text style={styles.note}>
-          No manual controls — the fish cruises, bursts, idles, and turns at walls or on its own.
-          Default sample is Bass AI (change anytime).
+          No manual controls — the fish cruises, bursts, idles (random idle1/2/3), and turns at
+          walls or on its own. Samples: Bass AI · Trout AI · Shark AI.
         </Text>
       </View>
     </SafeAreaView>
@@ -150,7 +144,7 @@ export function AquariumScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#e7f3f1",
+    backgroundColor: '#e7f3f1',
   },
   header: {
     paddingHorizontal: 20,
@@ -160,13 +154,13 @@ const styles = StyleSheet.create({
   },
   brand: {
     fontSize: 28,
-    fontWeight: "700",
-    color: "#143032",
+    fontWeight: '700',
+    color: '#143032',
     letterSpacing: -0.5,
   },
   sub: {
     fontSize: 14,
-    color: "#4a6a6c",
+    color: '#4a6a6c',
   },
   tankWrap: {
     paddingHorizontal: 16,
@@ -174,42 +168,42 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   tank: {
-    width: "100%",
+    width: '100%',
     maxWidth: 720,
-    alignSelf: "center",
+    alignSelf: 'center',
     height: 320,
     borderRadius: 4,
-    overflow: "hidden",
-    backgroundColor: "#6aa8b6",
+    overflow: 'hidden',
+    backgroundColor: '#6aa8b6',
     borderBottomWidth: 4,
-    borderBottomColor: "#3d6e7a",
+    borderBottomColor: '#3d6e7a',
   },
   waterTop: {
-    position: "absolute",
+    position: 'absolute',
     left: 0,
     right: 0,
     top: 0,
     height: 28,
-    backgroundColor: "rgba(232,246,244,0.18)",
+    backgroundColor: 'rgba(232,246,244,0.18)',
   },
   floor: {
-    position: "absolute",
+    position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
     height: 36,
-    backgroundColor: "#c4a574",
+    backgroundColor: '#c4a574',
     opacity: 0.55,
   },
   fishLayer: {
-    position: "absolute",
+    position: 'absolute',
     left: 0,
     top: 0,
   },
   hint: {
     fontSize: 12,
-    color: "#5a787a",
-    textAlign: "center",
+    color: '#5a787a',
+    textAlign: 'center',
   },
   controls: {
     paddingHorizontal: 20,
@@ -218,38 +212,38 @@ const styles = StyleSheet.create({
   },
   section: {
     fontSize: 13,
-    fontWeight: "600",
-    color: "#3d5a5c",
+    fontWeight: '600',
+    color: '#3d5a5c',
     marginTop: 4,
     letterSpacing: 0.4,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
   },
   row: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   chip: {
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: "#d9ebe8",
+    backgroundColor: '#d9ebe8',
   },
   chipSelected: {
-    backgroundColor: "#2e8b8c",
+    backgroundColor: '#2e8b8c',
   },
   chipText: {
     fontSize: 15,
-    color: "#1a3335",
-    fontWeight: "500",
+    color: '#1a3335',
+    fontWeight: '500',
   },
   chipTextSelected: {
-    color: "#f5fffe",
+    color: '#f5fffe',
   },
   note: {
     marginTop: 8,
     fontSize: 13,
-    color: "#5a787a",
+    color: '#5a787a',
     lineHeight: 18,
   },
 });
