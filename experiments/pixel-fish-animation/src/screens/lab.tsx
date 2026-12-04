@@ -10,7 +10,6 @@ import {
   DEFAULT_SAMPLE,
   DEFAULT_STANCE,
   getActionClip,
-  getActionSheet,
   getStanceClip,
   samplesById,
 } from '@/data/fish-sheet';
@@ -54,7 +53,8 @@ export function LabScreen() {
         : getStanceClip(stance, idleVariant, swimVariant),
     [action, stance, idleVariant, swimVariant, turnVariant]
   );
-  const sprite = getActionSheet(sample, resolution, activeClip.action);
+  const sheets = samplesById[sample].sheets[resolution];
+  const sprite = sheets[activeClip.action];
   const sampleMeta = samplesById[sample];
   /** Lock further general actions while one is playing or settling into start. */
   const actionLocked = action != null || pendingAction != null;
@@ -217,8 +217,11 @@ export function LabScreen() {
         <View style={styles.stage}>
           <View style={styles.water}>
             <SpritePlayer
-              key={`${sample}-${resolution}-${activeClip.action}-${activeClip.id}`}
-              sprite={sprite}
+              // Remount only when sample/resolution assets change — never on
+              // stance/action, or the Image remount flashes mid-turn.
+              key={`${sample}-${resolution}`}
+              sheets={sheets}
+              action={activeClip.action}
               sheetFrame={sheetFrame}
               scale={scale}
               facing={facing}

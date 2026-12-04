@@ -94,8 +94,10 @@ export function AquariumScreen() {
             ]}
           >
             <SpritePlayer
-              key={`${sample}-${resolution}-${fish.activeClip.action}`}
-              sprite={fish.sprite}
+              // Remount only on sample/resolution — action sheet swaps stay mounted.
+              key={`${sample}-${resolution}`}
+              sheets={samplesById[sample].sheets[resolution]}
+              action={fish.activeClip.action}
               sheetFrame={fish.sheetFrame}
               scale={scale}
               facing={fish.facing}
