@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { LabControls } from "@/components/lab-controls";
+import { ModeTabs } from "@/components/mode-tabs";
 import { SpritePlayer } from "@/components/sprite-player";
 import {
   DEFAULT_RESOLUTION,
@@ -176,9 +177,10 @@ export function LabScreen() {
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
+          <ModeTabs />
           <Text style={styles.brand}>Pixel Fish Lab</Text>
           <Text style={styles.sub}>
-            Samples × resolutions · facing · stance / action · neutral handoff
+            Playground · facing · stance / action · neutral handoff
           </Text>
         </View>
 

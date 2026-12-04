@@ -1,10 +1,10 @@
 # Pixel Fish Animation Lab
 
-Isolated Expo playground for validating **pixel fish** sprite size, frame counts, FPS, multi-resolution sheets, facing, stance/action motion, and nearest-neighbor scaling in React Native / Expo. No backend, DB, auth, or fishing-record integration. Production `src/app` is untouched.
+Isolated Expo playground for validating **pixel fish** sprite size, frame counts, FPS, multi-resolution sheets, facing, stance/action motion, free aquarium autonomy, and nearest-neighbor scaling in React Native / Expo. No backend, DB, auth, or fishing-record integration. Production `src/app` is untouched.
 
 ## Purpose
 
-Answer whether a sheet-based pipeline (stance Idle/Swim + action Turn) feels right on device across resolutions and facing directions, and whether a future AI-generated fish can plug into the same `FishSprite` + `AnimationClip` + player path.
+Answer whether a sheet-based pipeline (stance Idle/Swim + action Turn) feels right on device across resolutions and facing directions, whether a free aquarium with autonomous motion works from the same clips, and whether a future AI-generated fish can plug into the same `FishSprite` + `AnimationClip` + player path.
 
 ## Samples
 
@@ -80,9 +80,13 @@ npm run generate-ai-bass
 
 Requires env `XAI_API_KEY`. Raw intermediates: `scripts/_ai_<sample-id>_raw/` (gitignored).
 
-## Lab UI
+## Modes
 
-- **Fish sample:** Teal / Bass 大嘴黑鱸 / Bass AI (+ more when registered)
+Top tabs: **Playground** (`/`) · **Aquarium** (`/aquarium`)
+
+### Playground UI
+
+- **Fish sample:** Teal / Bass 大嘴黑鱸 / Bass AI / Trout AI
 - **Resolution:** 32×16 / 48×24 / 64×32 / 96×48
 - **Facing:** ← Left / Right → (`scaleX` mirror)
 - **Stance 常駐:** Idle / Swim (default Idle; switches settle to neutral first)
@@ -90,6 +94,10 @@ Requires env `XAI_API_KEY`. Raw intermediates: `scripts/_ai_<sample-id>_raw/` (g
 - FPS: 6 / 8 / 10 / 12
 - Scale: 4× / 6× / 8× / 12× (auto-caps a bit when picking large canvases)
 - Play / Pause / Restart
+
+### Aquarium (Free mode)
+
+Fully autonomous fish in a simple 2D tank — no manual stance/action controls. Cruises, occasional speed bursts, short idles, turns at walls or randomly, using Idle/Swim/Turn + neutral handoffs. Sample/resolution chips only. Default sample: Bass AI.
 
 ## Runtime sheet usage
 
