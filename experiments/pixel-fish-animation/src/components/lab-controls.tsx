@@ -2,16 +2,18 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import {
   fishSamples,
+  LAB_ACTIONS,
   LAB_FPS_OPTIONS,
-  LAB_PLAYBACK,
   LAB_RESOLUTIONS,
   LAB_SCALE_OPTIONS,
+  LAB_STANCES,
 } from "@/data/fish-sheet";
 import type {
+  LabActionId,
   LabFacing,
-  LabPlaybackId,
   LabResolutionId,
   LabSampleId,
+  LabStanceId,
 } from "@/types/entities";
 
 type Props = {
@@ -19,8 +21,11 @@ type Props = {
   onSampleChange: (id: LabSampleId) => void;
   resolution: LabResolutionId;
   onResolutionChange: (id: LabResolutionId) => void;
-  playback: LabPlaybackId;
-  onPlaybackChange: (id: LabPlaybackId) => void;
+  stance: LabStanceId;
+  onStanceChange: (id: LabStanceId) => void;
+  action: LabActionId | null;
+  onActionPress: (id: LabActionId) => void;
+  actionLocked: boolean;
   facing: LabFacing;
   onFacingChange: (facing: LabFacing) => void;
   fps: number;
@@ -41,20 +46,35 @@ const FACINGS: { id: LabFacing; label: string }[] = [
 function Chip({
   label,
   selected,
+  disabled,
   onPress,
 }: {
   label: string;
   selected: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.chip, selected && styles.chipSelected]}
+      disabled={disabled}
+      style={[
+        styles.chip,
+        selected && styles.chipSelected,
+        disabled && styles.chipDisabled,
+      ]}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled: !!disabled }}
     >
-      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
+      <Text
+        style={[
+          styles.chipText,
+          selected && styles.chipTextSelected,
+          disabled && styles.chipTextDisabled,
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -77,8 +97,11 @@ export function LabControls({
   onSampleChange,
   resolution,
   onResolutionChange,
-  playback,
-  onPlaybackChange,
+  stance,
+  onStanceChange,
+  action,
+  onActionPress,
+  actionLocked,
   facing,
   onFacingChange,
   fps,
@@ -90,9 +113,6 @@ export function LabControls({
   onRestart,
   frameLabel,
 }: Props) {
-  const singles = LAB_PLAYBACK.filter((p) => p.clipIds.length === 1);
-  const combos = LAB_PLAYBACK.filter((p) => p.clipIds.length > 1);
-
   return (
     <View style={styles.root}>
       <Text style={styles.section}>Fish sample</Text>
@@ -131,26 +151,27 @@ export function LabControls({
         ))}
       </View>
 
-      <Text style={styles.section}>Animation</Text>
+      <Text style={styles.section}>Stance 常駐</Text>
       <View style={styles.row}>
-        {singles.map((a) => (
+        {LAB_STANCES.map((s) => (
           <Chip
-            key={a.id}
-            label={a.name}
-            selected={playback === a.id}
-            onPress={() => onPlaybackChange(a.id)}
+            key={s.id}
+            label={s.clip.name}
+            selected={stance === s.id}
+            onPress={() => onStanceChange(s.id)}
           />
         ))}
       </View>
 
-      <Text style={styles.section}>Combo chain</Text>
+      <Text style={styles.section}>Action 一般</Text>
       <View style={styles.row}>
-        {combos.map((a) => (
+        {LAB_ACTIONS.map((a) => (
           <Chip
             key={a.id}
-            label={a.name}
-            selected={playback === a.id}
-            onPress={() => onPlaybackChange(a.id)}
+            label={action === a.id ? `${a.clip.name}…` : a.clip.name}
+            selected={action === a.id}
+            disabled={actionLocked}
+            onPress={() => onActionPress(a.id)}
           />
         ))}
       </View>
@@ -174,7 +195,7 @@ export function LabControls({
         ))}
       </View>
 
-      <View style={[styles.row, styles.actions]}>
+      <View style={[styles.row, styles.transport]}>
         <Pressable style={styles.actionBtn} onPress={onPlayPause}>
           <Text style={styles.actionText}>{playing ? "Pause" : "Play"}</Text>
         </Pressable>
@@ -216,6 +237,9 @@ const styles = StyleSheet.create({
   chipSelected: {
     backgroundColor: "#2e8b8c",
   },
+  chipDisabled: {
+    opacity: 0.45,
+  },
   chipText: {
     fontSize: 15,
     color: "#1a3335",
@@ -224,7 +248,10 @@ const styles = StyleSheet.create({
   chipTextSelected: {
     color: "#f5fffe",
   },
-  actions: {
+  chipTextDisabled: {
+    color: "#5a787a",
+  },
+  transport: {
     marginTop: 8,
   },
   actionBtn: {

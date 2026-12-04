@@ -7,58 +7,85 @@ import { SpritePlayer } from "@/components/sprite-player";
 import {
   DEFAULT_RESOLUTION,
   DEFAULT_SAMPLE,
+  DEFAULT_STANCE,
+  getActionClip,
   getSprite,
-  playbackById,
-  resolvePlaybackClips,
+  getStanceClip,
   samplesById,
 } from "@/data/fish-sheet";
 import { useSpriteAnimation } from "@/hooks/use-sprite-animation";
 import type {
   AnimationClip,
+  LabActionId,
   LabFacing,
-  LabPlaybackId,
   LabResolutionId,
   LabSampleId,
+  LabStanceId,
 } from "@/types/entities";
 
 export function LabScreen() {
   const [sample, setSample] = useState<LabSampleId>(DEFAULT_SAMPLE);
   const [resolution, setResolution] = useState<LabResolutionId>(DEFAULT_RESOLUTION);
-  const [playback, setPlayback] = useState<LabPlaybackId>("swim");
+  const [stance, setStance] = useState<LabStanceId>(DEFAULT_STANCE);
+  /** Stance requested while an action is playing — applied when the action ends. */
+  const [pendingStance, setPendingStance] = useState<LabStanceId | null>(null);
+  const [action, setAction] = useState<LabActionId | null>(null);
   const [facing, setFacing] = useState<LabFacing>("right");
   const [fps, setFps] = useState(10);
   const [scale, setScale] = useState(8);
   const [playing, setPlaying] = useState(true);
 
-  const chain = playbackById[playback];
-  const clips = useMemo(() => resolvePlaybackClips(playback), [playback]);
+  const activeClip = useMemo(
+    () => (action != null ? getActionClip(action) : getStanceClip(stance)),
+    [action, stance],
+  );
   const sprite = getSprite(sample, resolution);
   const sampleMeta = samplesById[sample];
+  const actionLocked = action != null;
+  const displayStance = pendingStance ?? stance;
 
-  const onClipAdvance = useCallback(
-    (finished: AnimationClip, _next: AnimationClip) => {
-      if (chain.flipFacingAfterTurn && finished.id === "turn") {
-        setFacing((f) => (f === "right" ? "left" : "right"));
-      }
-    },
-    [chain.flipFacingAfterTurn],
-  );
-
-  const { activeClip, localFrame, sheetFrame, restart } = useSpriteAnimation({
-    clips,
-    fpsOverride: fps,
-    playing,
-    onClipAdvance,
-  });
-
-  const onPlaybackChange = useCallback((id: LabPlaybackId) => {
-    setPlayback(id);
-    // Chains that flip after turn assume sheets start facing right.
-    if (playbackById[id].flipFacingAfterTurn) {
-      setFacing("right");
+  const finishAction = useCallback((finished: AnimationClip) => {
+    if (finished.flipFacingOnComplete) {
+      setFacing((f) => (f === "right" ? "left" : "right"));
     }
+    setPendingStance((queued) => {
+      if (queued != null) setStance(queued);
+      return null;
+    });
+    setAction(null);
     setPlaying(true);
   }, []);
+
+  const { localFrame, sheetFrame, restart } = useSpriteAnimation({
+    clip: activeClip,
+    fpsOverride: fps,
+    playing,
+    onComplete: finishAction,
+  });
+
+  const onStanceChange = useCallback(
+    (id: LabStanceId) => {
+      if (action != null) {
+        // Queue until the current general action finishes.
+        setPendingStance(id);
+        return;
+      }
+      setPendingStance(null);
+      setStance(id);
+      setPlaying(true);
+    },
+    [action],
+  );
+
+  const onActionPress = useCallback(
+    (id: LabActionId) => {
+      // While a general action plays, ignore further general actions.
+      if (action != null) return;
+      setAction(id);
+      setPlaying(true);
+    },
+    [action],
+  );
 
   const onSampleChange = useCallback((id: LabSampleId) => {
     setSample(id);
@@ -77,23 +104,26 @@ export function LabScreen() {
     setFacing(f);
   }, []);
 
-  const frameLabel = useMemo(
-    () =>
-      `${sampleMeta.name} · ${sprite.frameWidth}×${sprite.frameHeight} · ${chain.name} · ${activeClip.name} ${localFrame + 1}/${activeClip.frameCount} · sheet #${sheetFrame} · face ${facing} · ${fps} fps · ${scale}×`,
-    [
-      sampleMeta.name,
-      sprite.frameWidth,
-      sprite.frameHeight,
-      chain.name,
-      activeClip.name,
-      activeClip.frameCount,
-      localFrame,
-      sheetFrame,
-      facing,
-      fps,
-      scale,
-    ],
-  );
+  const frameLabel = useMemo(() => {
+    const mode =
+      action != null
+        ? `action ${activeClip.name}${pendingStance ? ` · queued ${pendingStance}` : ""}`
+        : `stance ${activeClip.name}`;
+    return `${sampleMeta.name} · ${sprite.frameWidth}×${sprite.frameHeight} · ${mode} · ${localFrame + 1}/${activeClip.frameCount} · sheet #${sheetFrame} · face ${facing} · ${fps} fps · ${scale}×`;
+  }, [
+    action,
+    pendingStance,
+    sampleMeta.name,
+    sprite.frameWidth,
+    sprite.frameHeight,
+    activeClip.name,
+    activeClip.frameCount,
+    localFrame,
+    sheetFrame,
+    facing,
+    fps,
+    scale,
+  ]);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -101,7 +131,7 @@ export function LabScreen() {
         <View style={styles.header}>
           <Text style={styles.brand}>Pixel Fish Lab</Text>
           <Text style={styles.sub}>
-            Samples × resolutions · facing · clips & chains · nearest-neighbor
+            Samples × resolutions · facing · stance / action · nearest-neighbor
           </Text>
         </View>
 
@@ -127,8 +157,11 @@ export function LabScreen() {
             onSampleChange={onSampleChange}
             resolution={resolution}
             onResolutionChange={onResolutionChange}
-            playback={playback}
-            onPlaybackChange={onPlaybackChange}
+            stance={displayStance}
+            onStanceChange={onStanceChange}
+            action={action}
+            onActionPress={onActionPress}
+            actionLocked={actionLocked}
             facing={facing}
             onFacingChange={onFacingChange}
             fps={fps}

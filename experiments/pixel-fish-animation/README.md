@@ -1,10 +1,10 @@
 # Pixel Fish Animation Lab
 
-Isolated Expo playground for validating **pixel fish** sprite size, frame counts, FPS, multi-resolution sheets, facing, chained clips, and nearest-neighbor scaling in React Native / Expo. No backend, DB, auth, or fishing-record integration. Production `src/app` is untouched.
+Isolated Expo playground for validating **pixel fish** sprite size, frame counts, FPS, multi-resolution sheets, facing, stance/action motion, and nearest-neighbor scaling in React Native / Expo. No backend, DB, auth, or fishing-record integration. Production `src/app` is untouched.
 
 ## Purpose
 
-Answer whether a sheet-based pipeline (Idle / Swim / Turn + combos) feels right on device across resolutions and facing directions, and whether a future AI-generated fish can plug into the same `FishSprite` + `AnimationClip` + player path.
+Answer whether a sheet-based pipeline (stance Idle/Swim + action Turn) feels right on device across resolutions and facing directions, and whether a future AI-generated fish can plug into the same `FishSprite` + `AnimationClip` + player path.
 
 ## Samples
 
@@ -35,17 +35,17 @@ Procedural teal/bass: `scripts/generate-sprite-sheet.py` (pure Python, no PIL).
 AI fish (any species): `scripts/generate-ai-fish-sheets.py` (needs `XAI_API_KEY`, pillow).  
 Bass alias: `scripts/generate-ai-bass-sheets.py` → `--species bass`.
 
-| Clip | Frames | Sheet indices | Default FPS | Loop |
-| --- | --- | --- | --- | --- |
-| Idle | 4 | 0–3 | 8 | yes |
-| Swim | 6 | 4–9 | 10 (~100 ms/frame) | yes |
-| Turn | 5 | 10–14 | 8 (+ optional `frameDuration`) | no |
+| Clip | Kind | Frames | Sheet indices | Default FPS | Loop |
+| --- | --- | --- | --- | --- | --- |
+| Idle | stance 常駐 | 4 | 0–3 | 8 | yes |
+| Swim | stance 常駐 | 6 | 4–9 | 10 (~100 ms/frame) | yes |
+| Turn | action 一般 | 5 | 10–14 | 8 (+ optional `frameDuration`) | no |
 
 Turn sequence: right → SE → front → SW → left. Same frame counts for all samples.
 
 **Facing:** sheets are authored facing **right**. Lab **Left / Right** flips the player with `scaleX: -1` (nearest-neighbor friendly; no duplicate sheets).
 
-**Combo chains:** mid-chain clips play once, then advance; the final clip uses its normal loop flag. Turn→Swim and Swim→Turn→Swim flip facing after turn so the next right-facing swim continues in the turn’s exit direction.
+**Stance / action:** Idle & Swim are mutually switchable stances (default Idle). Turn is a one-shot action — while it plays, further actions are ignored; stance taps are queued until Turn ends; Turn flips facing on complete, then resumes the current (or queued) stance. Register new poses in `LAB_STANCES` / `LAB_ACTIONS` with `kind: "stance" | "action"`.
 
 Metadata: `src/data/fish-sheet.ts`. Types: `src/types/entities.ts`.
 
@@ -83,8 +83,8 @@ Requires env `XAI_API_KEY`. Raw intermediates: `scripts/_ai_<sample-id>_raw/` (g
 - **Fish sample:** Teal / Bass 大嘴黑鱸 / Bass AI (+ more when registered)
 - **Resolution:** 32×16 / 48×24 / 64×32 / 96×48
 - **Facing:** ← Left / Right → (`scaleX` mirror)
-- **Animation:** Idle / Swim / Turn
-- **Combo chain:** Turn → Swim · Idle → Swim · Swim → Turn → Swim
+- **Stance 常駐:** Idle / Swim (default Idle)
+- **Action 一般:** Turn (locked while playing; architecture ready for more poses)
 - FPS: 6 / 8 / 10 / 12
 - Scale: 4× / 6× / 8× / 12× (auto-caps a bit when picking large canvases)
 - Play / Pause / Restart
@@ -96,7 +96,7 @@ Requires env `XAI_API_KEY`. Raw intermediates: `scripts/_ai_<sample-id>_raw/` (g
 1. Viewport = `frameWidth × scale` × `frameHeight × scale`, `overflow: "hidden"`.
 2. Sheet drawn scaled; `translateX = -sheetFrame * frameWidth * scale`.
 3. Optional outer `scaleX: -1` when facing left.
-4. `useSpriteAnimation` advances across one or more clips with `setTimeout`.
+4. `useSpriteAnimation` advances the active stance or action clip with `setTimeout` (`onComplete` for actions).
 5. Sample/resolution change picks another `FishSprite` via `getSprite(sample, resolution)`.
 
 ## Nearest-neighbor

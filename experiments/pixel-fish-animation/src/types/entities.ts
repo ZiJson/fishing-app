@@ -15,10 +15,14 @@ export type FishSprite = {
   frameCount: number;
 };
 
+/** Stance loops continuously; action plays once then returns to stance. */
+export type ClipKind = "stance" | "action";
+
 /** Named clip on a sprite sheet (indices into the sheet). */
 export type AnimationClip = {
   id: string;
   name: string;
+  kind: ClipKind;
   /** inclusive start frame index on the sheet */
   startFrame: number;
   /** number of frames in this clip */
@@ -30,7 +34,10 @@ export type AnimationClip = {
    * When set and length matches frameCount, wins over fps for that frame.
    */
   frameDuration?: number[];
+  /** Stances loop; actions should set loop: false */
   loop: boolean;
+  /** Actions only: flip facing when the clip completes */
+  flipFacingOnComplete?: boolean;
 };
 
 /** A fish instance using a sprite + current clip. */
@@ -51,34 +58,15 @@ export type AquariumEntity = {
   height: number;
 };
 
-export type LabAnimationName = "idle" | "swim" | "turn";
-
 /** Facing for lab display. Sheets are authored facing right; left = scaleX flip. */
 export type LabFacing = "left" | "right";
 
-/**
- * Playback selection: single clip or a named chain of clips.
- * Chains play each clip once (respecting loop only on the final clip).
- */
-export type LabPlaybackId =
-  | LabAnimationName
-  | "turn-swim"
-  | "idle-swim"
-  | "swim-turn-swim";
+/** Continuous poses the fish returns to (常駐). */
+export type LabStanceId = "idle" | "swim";
 
-export type AnimationChain = {
-  id: LabPlaybackId;
-  name: string;
-  /** Ordered clip ids from clipsById */
-  clipIds: LabAnimationName[];
-  /**
-   * After a turn clip finishes, flip facing so the next right-facing swim/idle
-   * continues in the direction the turn ended.
-   */
-  flipFacingAfterTurn?: boolean;
-};
+/** One-shot poses (一般). Add new ids here as sheets gain poses. */
+export type LabActionId = "turn";
 
-/** Lab sample catalog ids — extend when registering new sheets. */
 export type LabSampleId = "teal" | "bass" | "bass-ai" | "trout-ai";
 
 export type LabResolutionId = "32x16" | "48x24" | "64x32" | "96x48";

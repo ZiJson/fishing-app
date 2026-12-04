@@ -3,13 +3,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AnimationClip } from "@/types/entities";
 
 type Options = {
-  /** Ordered clips to play. Non-final clips always play once; final clip uses its loop flag. */
-  clips: AnimationClip[];
-  /** Lab override; when set, replaces clip.fps (frameDuration still ignored under override). */
+  clip: AnimationClip;
+  /** Lab override; when set, replaces clip.fps (frameDuration ignored under override). */
   fpsOverride?: number;
   playing: boolean;
-  /** Fires when advancing past a finished non-final clip (e.g. after turn in a chain). */
-  onClipAdvance?: (finishedClip: AnimationClip, nextClip: AnimationClip) => void;
+  /** Fires once when a non-looping clip reaches its last frame. */
+  onComplete?: (clip: AnimationClip) => void;
 };
 
 function frameMs(clip: AnimationClip, localIndex: number, fpsOverride?: number): number {
@@ -25,20 +24,16 @@ function frameMs(clip: AnimationClip, localIndex: number, fpsOverride?: number):
 }
 
 /**
- * Advances local frame index across one or more clips (sequences).
- * Supports loop on the final clip, restart, and optional frameDuration.
+ * Advances local frame index for a single clip.
+ * Supports loop, restart, optional frameDuration, and onComplete for actions.
  */
-export function useSpriteAnimation({ clips, fpsOverride, playing, onClipAdvance }: Options) {
-  const [clipIndex, setClipIndex] = useState(0);
+export function useSpriteAnimation({ clip, fpsOverride, playing, onComplete }: Options) {
   const [localFrame, setLocalFrame] = useState(0);
-  const clipIndexRef = useRef(0);
   const localRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onAdvanceRef = useRef(onClipAdvance);
-  onAdvanceRef.current = onClipAdvance;
-
-  const activeClip = clips[Math.min(clipIndex, clips.length - 1)] ?? clips[0];
-  const clipsKey = clips.map((c) => c.id).join(">");
+  const completedRef = useRef(false);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   const clearTimer = useCallback(() => {
     if (timerRef.current != null) {
@@ -49,47 +44,37 @@ export function useSpriteAnimation({ clips, fpsOverride, playing, onClipAdvance 
 
   const restart = useCallback(() => {
     clearTimer();
-    clipIndexRef.current = 0;
+    completedRef.current = false;
     localRef.current = 0;
-    setClipIndex(0);
     setLocalFrame(0);
   }, [clearTimer]);
 
   useEffect(() => {
-    clipIndexRef.current = 0;
+    completedRef.current = false;
     localRef.current = 0;
-    setClipIndex(0);
     setLocalFrame(0);
-  }, [clipsKey]);
+  }, [clip.id]);
 
   useEffect(() => {
     clearTimer();
-    if (!playing || clips.length === 0) return;
+    if (!playing) return;
 
     const tick = () => {
-      const ci = clipIndexRef.current;
-      const clip = clips[ci];
-      if (!clip) return;
-      const isLast = ci >= clips.length - 1;
       const ms = frameMs(clip, localRef.current, fpsOverride);
       timerRef.current = setTimeout(() => {
         const next = localRef.current + 1;
         if (next >= clip.frameCount) {
-          if (!isLast) {
-            const nextClip = clips[ci + 1];
-            onAdvanceRef.current?.(clip, nextClip);
-            clipIndexRef.current = ci + 1;
-            localRef.current = 0;
-            setClipIndex(ci + 1);
-            setLocalFrame(0);
-            tick();
-          } else if (clip.loop) {
+          if (clip.loop) {
             localRef.current = 0;
             setLocalFrame(0);
             tick();
           } else {
             localRef.current = clip.frameCount - 1;
             setLocalFrame(clip.frameCount - 1);
+            if (!completedRef.current) {
+              completedRef.current = true;
+              onCompleteRef.current?.(clip);
+            }
           }
         } else {
           localRef.current = next;
@@ -101,20 +86,14 @@ export function useSpriteAnimation({ clips, fpsOverride, playing, onClipAdvance 
 
     tick();
     return clearTimer;
-  }, [clips, clipsKey, fpsOverride, playing, clearTimer]);
+  }, [clip, fpsOverride, playing, clearTimer]);
 
-  const sheetFrame = activeClip.startFrame + localFrame;
+  const sheetFrame = clip.startFrame + localFrame;
 
   return {
-    clipIndex,
-    activeClip,
     localFrame,
     sheetFrame,
     restart,
-    isComplete:
-      clipIndex >= clips.length - 1 &&
-      !activeClip.loop &&
-      localFrame >= activeClip.frameCount - 1 &&
-      !playing,
+    isComplete: !clip.loop && completedRef.current,
   };
 }
