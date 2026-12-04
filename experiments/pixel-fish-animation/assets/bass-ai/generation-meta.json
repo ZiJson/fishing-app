@@ -1,0 +1,86 @@
+{
+  "model": "grok-imagine-image-2.0",
+  "species": "largemouth bass",
+  "sampleId": "bass-ai",
+  "layout": "per-action sheets with \u22652 pose variants each",
+  "neutral": {
+    "sharedLocalFrame": 0,
+    "notes": "idle1_0 master rest; each variant local 0 = that rest; swim* last returns to rest; turn* last = left-facing exit rest"
+  },
+  "idle": {
+    "sheet": "idle-sheet.png",
+    "variants": [
+      {
+        "id": "idle1",
+        "startFrame": 0,
+        "frameCount": 4,
+        "neutralLocalFrame": 0,
+        "label": "closed fins",
+        "mouth": "closed"
+      },
+      {
+        "id": "idle2",
+        "startFrame": 4,
+        "frameCount": 6,
+        "neutralLocalFrame": 0,
+        "label": "mouth open-close",
+        "mouth": "open-close"
+      },
+      {
+        "id": "idle3",
+        "startFrame": 10,
+        "frameCount": 4,
+        "neutralLocalFrame": 0,
+        "label": "fin flick closed",
+        "mouth": "closed"
+      }
+    ],
+    "frameCount": 14
+  },
+  "swim": {
+    "sheet": "swim-sheet.png",
+    "variants": [
+      {
+        "id": "swim1",
+        "startFrame": 0,
+        "frameCount": 6,
+        "neutralLocalFrame": 0,
+        "label": "cruise S-curve"
+      },
+      {
+        "id": "swim2",
+        "startFrame": 6,
+        "frameCount": 6,
+        "neutralLocalFrame": 0,
+        "label": "deep / aggressive wag"
+      }
+    ],
+    "frameCount": 12
+  },
+  "turn": {
+    "sheet": "turn-sheet.png",
+    "variants": [
+      {
+        "id": "turn1",
+        "startFrame": 0,
+        "frameCount": 5,
+        "neutralLocalFrame": 0,
+        "label": "standard SE\u2192front\u2192SW"
+      },
+      {
+        "id": "turn2",
+        "startFrame": 5,
+        "frameCount": 5,
+        "neutralLocalFrame": 0,
+        "label": "banked / tight roll"
+      }
+    ],
+    "frameCount": 10
+  },
+  "resolutions": [
+    "32x16",
+    "48x24",
+    "64x32",
+    "96x48"
+  ]
+}
