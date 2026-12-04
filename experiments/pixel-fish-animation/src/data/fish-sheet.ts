@@ -18,7 +18,15 @@ import type {
  *
  * Stance (常駐) loops; Action (一般) plays once then returns to stance.
  * Facing left/right is a player-side scaleX flip (sheets authored facing right).
+ *
+ * Neutral handoff: every clip's local frame 0 (neutralLocalFrame) is the shared
+ * rest pose (same body as sheet frame 0 / idle0). Lab waits for that frame before
+ * stance↔stance or starting an action so Swim→Turn is never mid-wag. Turn's last
+ * frame is the exit rest (facing left); flipFacingOnComplete then matches stance.
  */
+
+/** Sheet index of the shared rest pose (idle0). Authored into every clip's local 0. */
+export const SHARED_NEUTRAL_SHEET_FRAME = 0;
 
 export const SHEET_FRAME_COUNT = 15;
 
@@ -121,6 +129,8 @@ export const idleClip: AnimationClip = {
   frameCount: 4,
   fps: 8,
   loop: true,
+  /** Rest pose — shared with swim0 / turn0 */
+  neutralLocalFrame: 0,
 };
 
 export const swimClip: AnimationClip = {
@@ -132,6 +142,8 @@ export const swimClip: AnimationClip = {
   /** ~100ms/frame ≈ 10 fps (spec starting point) */
   fps: 10,
   loop: true,
+  /** swim0 (and swim5 when AI-authored) = shared rest — handoff waits here */
+  neutralLocalFrame: 0,
 };
 
 export const turnClip: AnimationClip = {
@@ -143,6 +155,8 @@ export const turnClip: AnimationClip = {
   fps: 8,
   loop: false,
   frameDuration: [120, 120, 140, 120, 120],
+  /** turn0 = entry rest (right); last frame = exit rest (left) */
+  neutralLocalFrame: 0,
   flipFacingOnComplete: true,
 };
 

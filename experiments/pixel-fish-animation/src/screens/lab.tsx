@@ -27,8 +27,13 @@ export function LabScreen() {
   const [sample, setSample] = useState<LabSampleId>(DEFAULT_SAMPLE);
   const [resolution, setResolution] = useState<LabResolutionId>(DEFAULT_RESOLUTION);
   const [stance, setStance] = useState<LabStanceId>(DEFAULT_STANCE);
-  /** Stance requested while an action is playing — applied when the action ends. */
+  /**
+   * Desired stance while waiting for neutral handoff, or queued during an action.
+   * Applied when the current clip reaches its rest pose / action completes.
+   */
   const [pendingStance, setPendingStance] = useState<LabStanceId | null>(null);
+  /** Action waiting for current stance to reach neutral before starting. */
+  const [pendingAction, setPendingAction] = useState<LabActionId | null>(null);
   const [action, setAction] = useState<LabActionId | null>(null);
   const [facing, setFacing] = useState<LabFacing>("right");
   const [fps, setFps] = useState(10);
@@ -41,10 +46,15 @@ export function LabScreen() {
   );
   const sprite = getSprite(sample, resolution);
   const sampleMeta = samplesById[sample];
-  const actionLocked = action != null;
+  /** Lock further general actions while one is playing or settling into start. */
+  const actionLocked = action != null || pendingAction != null;
   const displayStance = pendingStance ?? stance;
+  /** Wait out to rest pose before stance↔stance or starting an action. */
+  const awaitNeutral =
+    action == null && (pendingAction != null || (pendingStance != null && pendingStance !== stance));
 
   const finishAction = useCallback((finished: AnimationClip) => {
+    // Exit frame is authored as rest facing the new heading; flip scaleX for stance sheets.
     if (finished.flipFacingOnComplete) {
       setFacing((f) => (f === "right" ? "left" : "right"));
     }
@@ -52,39 +62,67 @@ export function LabScreen() {
       if (queued != null) setStance(queued);
       return null;
     });
+    setPendingAction(null);
     setAction(null);
     setPlaying(true);
   }, []);
 
-  const { localFrame, sheetFrame, restart } = useSpriteAnimation({
+  const onNeutral = useCallback(
+    (_clip: AnimationClip, _localFrame: number) => {
+      if (pendingAction != null) {
+        const next = pendingAction;
+        setPendingAction(null);
+        // Keep pendingStance queued across the action if user asked mid-settle.
+        setAction(next);
+        setPlaying(true);
+        return;
+      }
+      if (pendingStance != null && pendingStance !== stance) {
+        const next = pendingStance;
+        setPendingStance(null);
+        setStance(next);
+        setPlaying(true);
+      }
+    },
+    [pendingAction, pendingStance, stance],
+  );
+
+  const { localFrame, sheetFrame, restart, isOnNeutral } = useSpriteAnimation({
     clip: activeClip,
     fpsOverride: fps,
     playing,
     onComplete: finishAction,
+    awaitNeutral,
+    onNeutral,
   });
 
   const onStanceChange = useCallback(
     (id: LabStanceId) => {
-      if (action != null) {
-        // Queue until the current general action finishes.
+      if (action != null || pendingAction != null) {
+        // Queue until the current / pending general action finishes.
         setPendingStance(id);
         return;
       }
-      setPendingStance(null);
-      setStance(id);
+      if (id === stance) {
+        setPendingStance(null);
+        return;
+      }
+      // Wait for current stance's neutral frame, then switch (no mid-wag cut).
+      setPendingStance(id);
       setPlaying(true);
     },
-    [action],
+    [action, pendingAction, stance],
   );
 
   const onActionPress = useCallback(
     (id: LabActionId) => {
-      // While a general action plays, ignore further general actions.
-      if (action != null) return;
-      setAction(id);
+      // While a general action plays (or is settling in), ignore further actions.
+      if (action != null || pendingAction != null) return;
+      // Wait for stance rest pose, then start Turn (Swim→Turn never mid-wag).
+      setPendingAction(id);
       setPlaying(true);
     },
-    [action],
+    [action, pendingAction],
   );
 
   const onSampleChange = useCallback((id: LabSampleId) => {
@@ -105,14 +143,23 @@ export function LabScreen() {
   }, []);
 
   const frameLabel = useMemo(() => {
-    const mode =
-      action != null
-        ? `action ${activeClip.name}${pendingStance ? ` · queued ${pendingStance}` : ""}`
-        : `stance ${activeClip.name}`;
+    let mode: string;
+    if (action != null) {
+      mode = `action ${activeClip.name}${pendingStance ? ` · queued ${pendingStance}` : ""}`;
+    } else if (pendingAction != null) {
+      mode = `stance ${activeClip.name} · settle→${pendingAction}${isOnNeutral ? "" : "…"}`;
+    } else if (pendingStance != null && pendingStance !== stance) {
+      mode = `stance ${activeClip.name} · settle→${pendingStance}${isOnNeutral ? "" : "…"}`;
+    } else {
+      mode = `stance ${activeClip.name}`;
+    }
     return `${sampleMeta.name} · ${sprite.frameWidth}×${sprite.frameHeight} · ${mode} · ${localFrame + 1}/${activeClip.frameCount} · sheet #${sheetFrame} · face ${facing} · ${fps} fps · ${scale}×`;
   }, [
     action,
+    pendingAction,
     pendingStance,
+    stance,
+    isOnNeutral,
     sampleMeta.name,
     sprite.frameWidth,
     sprite.frameHeight,
@@ -131,7 +178,7 @@ export function LabScreen() {
         <View style={styles.header}>
           <Text style={styles.brand}>Pixel Fish Lab</Text>
           <Text style={styles.sub}>
-            Samples × resolutions · facing · stance / action · nearest-neighbor
+            Samples × resolutions · facing · stance / action · neutral handoff
           </Text>
         </View>
 
@@ -159,7 +206,7 @@ export function LabScreen() {
             onResolutionChange={onResolutionChange}
             stance={displayStance}
             onStanceChange={onStanceChange}
-            action={action}
+            action={action ?? pendingAction}
             onActionPress={onActionPress}
             actionLocked={actionLocked}
             facing={facing}

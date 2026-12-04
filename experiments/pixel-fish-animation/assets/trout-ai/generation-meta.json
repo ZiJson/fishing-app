@@ -2,7 +2,12 @@
   "model": "grok-imagine-image-2.0",
   "species": "rainbow trout",
   "sampleId": "trout-ai",
-  "approach": "grok-imagine-image-2.0 text\u2192image base + 15 image edits for Idle(4)/Swim(6)/Turn(5); magenta chroma-key; nearest-neighbor fit into lab canvases; horizontal strip",
+  "approach": "grok-imagine-image-2.0 text\u2192image base + 15 image edits for Idle(4)/Swim(6)/Turn(5); magenta chroma-key; nearest-neighbor fit into lab canvases; horizontal strip; shared neutral rest pose on idle0/swim0/swim5/turn0 (+ turn4 exit-left rest)",
+  "neutral": {
+    "sharedLocalFrame": 0,
+    "sheetFrame": 0,
+    "notes": "idle0 master rest; swim0+swim5 match idle0; turn0 matches idle0; turn4 = left-facing exit rest for flipFacingOnComplete handoff"
+  },
   "clips": {
     "idle": 4,
     "swim": 6,

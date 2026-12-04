@@ -9,6 +9,12 @@ type Options = {
   playing: boolean;
   /** Fires once when a non-looping clip reaches its last frame. */
   onComplete?: (clip: AnimationClip) => void;
+  /**
+   * When true, fire onNeutral once when localFrame hits the clip's neutralLocalFrame
+   * (default 0). If already on neutral when this becomes true, fires immediately.
+   */
+  awaitNeutral?: boolean;
+  onNeutral?: (clip: AnimationClip, localFrame: number) => void;
 };
 
 function frameMs(clip: AnimationClip, localIndex: number, fpsOverride?: number): number {
@@ -23,17 +29,33 @@ function frameMs(clip: AnimationClip, localIndex: number, fpsOverride?: number):
   return 1000 / Math.max(clip.fps, 1);
 }
 
+function neutralIndex(clip: AnimationClip): number {
+  const n = clip.neutralLocalFrame ?? 0;
+  return Math.max(0, Math.min(n, clip.frameCount - 1));
+}
+
 /**
  * Advances local frame index for a single clip.
- * Supports loop, restart, optional frameDuration, and onComplete for actions.
+ * Supports loop, restart, optional frameDuration, onComplete for actions,
+ * and awaitNeutral for smooth stance/action handoffs.
  */
-export function useSpriteAnimation({ clip, fpsOverride, playing, onComplete }: Options) {
+export function useSpriteAnimation({
+  clip,
+  fpsOverride,
+  playing,
+  onComplete,
+  awaitNeutral = false,
+  onNeutral,
+}: Options) {
   const [localFrame, setLocalFrame] = useState(0);
   const localRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const completedRef = useRef(false);
+  const neutralFiredRef = useRef(false);
   const onCompleteRef = useRef(onComplete);
+  const onNeutralRef = useRef(onNeutral);
   onCompleteRef.current = onComplete;
+  onNeutralRef.current = onNeutral;
 
   const clearTimer = useCallback(() => {
     if (timerRef.current != null) {
@@ -45,15 +67,32 @@ export function useSpriteAnimation({ clip, fpsOverride, playing, onComplete }: O
   const restart = useCallback(() => {
     clearTimer();
     completedRef.current = false;
+    neutralFiredRef.current = false;
     localRef.current = 0;
     setLocalFrame(0);
   }, [clearTimer]);
 
   useEffect(() => {
     completedRef.current = false;
+    neutralFiredRef.current = false;
     localRef.current = 0;
     setLocalFrame(0);
   }, [clip.id]);
+
+  // Reset neutral gate whenever awaitNeutral drops so the next request can fire.
+  useEffect(() => {
+    if (!awaitNeutral) {
+      neutralFiredRef.current = false;
+    }
+  }, [awaitNeutral]);
+
+  // Fire onNeutral when we sit on / land on the rest pose while awaiting handoff.
+  useEffect(() => {
+    if (!awaitNeutral || neutralFiredRef.current) return;
+    if (localFrame !== neutralIndex(clip)) return;
+    neutralFiredRef.current = true;
+    onNeutralRef.current?.(clip, localFrame);
+  }, [awaitNeutral, localFrame, clip]);
 
   useEffect(() => {
     clearTimer();
@@ -95,5 +134,6 @@ export function useSpriteAnimation({ clip, fpsOverride, playing, onComplete }: O
     sheetFrame,
     restart,
     isComplete: !clip.loop && completedRef.current,
+    isOnNeutral: localFrame === neutralIndex(clip),
   };
 }

@@ -36,6 +36,14 @@ export type AnimationClip = {
   frameDuration?: number[];
   /** Stances loop; actions should set loop: false */
   loop: boolean;
+  /**
+   * Local index of the shared rest / neutral pose (default 0).
+   * All clips should author this frame to the same body pose so stance↔stance
+   * and stance↔action handoffs can wait here before switching (no mid-wag cuts).
+   * Actions: first frame = entry neutral; last frame = exit neutral (Turn ends
+   * facing the opposite side, then flipFacingOnComplete aligns with stance).
+   */
+  neutralLocalFrame?: number;
   /** Actions only: flip facing when the clip completes */
   flipFacingOnComplete?: boolean;
 };

@@ -1,13 +1,23 @@
 {
   "model": "grok-imagine-image-2.0",
-  "endpoint": "POST https://api.x.ai/v1/images/generations + /edits",
-  "approach": "Text→image base (2:1, magenta chroma BG) then 15 image edits for Idle(4)/Swim(6)/Turn(5); magenta chroma-key + pink fringe scrub; nearest-neighbor fit into lab canvases; horizontal 15-frame strips",
+  "species": "largemouth bass",
+  "sampleId": "bass-ai",
+  "approach": "grok-imagine-image-2.0 text\u2192image base + 15 image edits for Idle(4)/Swim(6)/Turn(5); magenta chroma-key; nearest-neighbor fit into lab canvases; horizontal strip; shared neutral rest pose on idle0/swim0/swim5/turn0 (+ turn4 exit-left rest)",
+  "neutral": {
+    "sharedLocalFrame": 0,
+    "sheetFrame": 0,
+    "notes": "idle0 master rest; swim0+swim5 match idle0; turn0 matches idle0; turn4 = left-facing exit rest for flipFacingOnComplete handoff"
+  },
   "clips": {
     "idle": 4,
     "swim": 6,
     "turn": 5
   },
-  "resolutions": ["32x16", "48x24", "64x32", "96x48"],
-  "frameCount": 15,
-  "sampleId": "bass-ai"
+  "resolutions": [
+    "32x16",
+    "48x24",
+    "64x32",
+    "96x48"
+  ],
+  "frameCount": 15
 }

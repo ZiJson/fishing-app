@@ -47,6 +47,8 @@ Turn sequence: right → SE → front → SW → left. Same frame counts for all
 
 **Stance / action:** Idle & Swim are mutually switchable stances (default Idle). Turn is a one-shot action — while it plays, further actions are ignored; stance taps are queued until Turn ends; Turn flips facing on complete, then resumes the current (or queued) stance. Register new poses in `LAB_STANCES` / `LAB_ACTIONS` with `kind: "stance" | "action"`.
 
+**Neutral handoff:** every clip’s `neutralLocalFrame` (default **0**) is the shared rest pose (authored as sheet frame 0 / idle0). Before stance↔stance or starting an action, the lab waits until the current clip lands on that frame (e.g. finish the swim tail cycle back to swim0) so Swim→Turn is never mid-wag. AI sheets: swim0/swim5/turn0 match idle0; turn4 is the left-facing exit rest.
+
 Metadata: `src/data/fish-sheet.ts`. Types: `src/types/entities.ts`.
 
 ## How to start
@@ -83,8 +85,8 @@ Requires env `XAI_API_KEY`. Raw intermediates: `scripts/_ai_<sample-id>_raw/` (g
 - **Fish sample:** Teal / Bass 大嘴黑鱸 / Bass AI (+ more when registered)
 - **Resolution:** 32×16 / 48×24 / 64×32 / 96×48
 - **Facing:** ← Left / Right → (`scaleX` mirror)
-- **Stance 常駐:** Idle / Swim (default Idle)
-- **Action 一般:** Turn (locked while playing; architecture ready for more poses)
+- **Stance 常駐:** Idle / Swim (default Idle; switches settle to neutral first)
+- **Action 一般:** Turn (settles stance to neutral, then plays; locked while pending/playing)
 - FPS: 6 / 8 / 10 / 12
 - Scale: 4× / 6× / 8× / 12× (auto-caps a bit when picking large canvases)
 - Play / Pause / Restart

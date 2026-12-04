@@ -260,46 +260,59 @@ def generic_base_style(species_name: str, extra: str | None) -> str:
 
 
 def pose_prompts(species_label: str) -> list[tuple[str, str]]:
-    """Idle / Swim / Turn edit prompts parameterized by species label."""
+    """Idle / Swim / Turn edit prompts parameterized by species label.
+
+    Neutral handoff contract (lab waits on local frame 0 before clip switches):
+      idle0 = master rest pose (shared visual)
+      swim0 + swim5 = identical to idle0 (rest; no mid-wag)
+      turn0 = identical to idle0 (entry rest, facing right)
+      turn4 = mirror of idle0 facing LEFT (exit rest)
+    """
     fish = species_label
+    neutral = (
+        f"NEUTRAL REST POSE for {fish}: FULL SIDE VIEW facing RIGHT, body perfectly level, "
+        "spine straight (no S-curve), caudal fin centered/relaxed (not bent up or down), "
+        "pectoral and dorsal fins relaxed, mouth slightly closed, same crop scale and "
+        "pixel-art identity. This is the shared default frame for clip handoffs."
+    )
     return [
         (
             "idle0",
-            f"Edit into a game sprite idle pose: {fish} side view facing RIGHT, "
-            "body level, fins relaxed, mouth slightly closed. Keep solid pure magenta "
-            "#FF00FF background. Same pixel-art style, same fish identity, same crop scale."
+            f"Edit into the MASTER {neutral} Keep solid pure magenta #FF00FF background."
             + NO_TEXT,
         ),
         (
             "idle1",
-            f"Edit idle variation: same {fish} facing RIGHT, dorsal fin lifted slightly, "
-            "subtle gill flare. Magenta #FF00FF background. Same pixel style and framing."
-            + NO_TEXT,
+            f"Edit idle variation from the same {fish}: facing RIGHT, dorsal fin lifted slightly, "
+            "subtle gill flare, still nearly the neutral rest pose. Magenta #FF00FF background. "
+            "Same pixel style and framing." + NO_TEXT,
         ),
         (
             "idle2",
             f"Edit idle variation: same {fish} facing RIGHT, pectoral fin angled down slightly, "
-            "tail tip nudged up. Magenta #FF00FF background. Same pixel style." + NO_TEXT,
-        ),
-        (
-            "idle3",
-            f"Edit idle variation: same {fish} facing RIGHT, fins settle, tiny jaw open. "
-            "Magenta #FF00FF background. Same pixel style and framing." + NO_TEXT,
-        ),
-        (
-            "swim0",
-            f"Edit swim stroke: {fish} facing RIGHT mid-stroke, caudal fin bent UP, "
-            "body S-curve slight. Magenta #FF00FF background. Same pixel fish identity."
+            "tail tip barely nudged (still close to neutral). Magenta #FF00FF background."
             + NO_TEXT,
         ),
         (
+            "idle3",
+            f"Edit idle variation: same {fish} facing RIGHT, fins settle back toward neutral rest, "
+            "tiny jaw open. Magenta #FF00FF background. Same framing." + NO_TEXT,
+        ),
+        (
+            "swim0",
+            f"CRITICAL: first swim frame must MATCH the master neutral rest pose exactly. {neutral} "
+            "Do NOT bend the tail yet — this is the swim cycle start/rest for handoffs. "
+            "Magenta #FF00FF background." + NO_TEXT,
+        ),
+        (
             "swim1",
-            f"Edit swim stroke: {fish} facing RIGHT, caudal fin mid-up, body pushed forward. "
-            "Magenta #FF00FF background. Same pixel style." + NO_TEXT,
+            f"Edit swim stroke from neutral: {fish} facing RIGHT, caudal fin bent UP, "
+            "body slight S-curve. Magenta #FF00FF background. Same pixel fish identity."
+            + NO_TEXT,
         ),
         (
             "swim2",
-            f"Edit swim stroke: {fish} facing RIGHT, caudal fin straight, body stretched. "
+            f"Edit swim stroke: {fish} facing RIGHT, caudal fin mid-up, body pushed forward. "
             "Magenta #FF00FF background. Same pixel style." + NO_TEXT,
         ),
         (
@@ -310,18 +323,17 @@ def pose_prompts(species_label: str) -> list[tuple[str, str]]:
         ),
         (
             "swim4",
-            f"Edit swim stroke: {fish} facing RIGHT, caudal fin mid-down, power stroke. "
+            f"Edit swim stroke: {fish} facing RIGHT, caudal fin mid-down returning toward center. "
             "Magenta #FF00FF background. Same pixel style." + NO_TEXT,
         ),
         (
             "swim5",
-            f"Edit swim stroke: {fish} facing RIGHT, caudal fin returning toward center. "
-            "Magenta #FF00FF background. Same pixel style." + NO_TEXT,
+            f"CRITICAL: last swim frame must RETURN to the master neutral rest pose (same as swim0/"
+            f"idle0). {neutral} Magenta #FF00FF background." + NO_TEXT,
         ),
         (
             "turn0",
-            f"Replace the fish pose with a clean game sprite: {fish} FULL SIDE VIEW "
-            "facing RIGHT, body level, mouth slightly open. Same pixel-art fish identity. "
+            f"CRITICAL: turn START must MATCH the master neutral rest pose. {neutral} "
             "Solid pure magenta #FF00FF fills all empty space." + NO_TEXT,
         ),
         (
@@ -344,8 +356,10 @@ def pose_prompts(species_label: str) -> list[tuple[str, str]]:
         ),
         (
             "turn4",
-            f"Change the pose to FULL SIDE VIEW facing LEFT (heading left). Same pixel-art "
-            f"{fish} identity. Solid magenta #FF00FF background." + NO_TEXT,
+            f"CRITICAL: turn END is the EXIT NEUTRAL — same rest body as idle0 but FULL SIDE VIEW "
+            f"facing LEFT (heading left), body level, caudal fin centered/relaxed, fins settled. "
+            f"Same pixel-art {fish} identity and crop scale. Solid magenta #FF00FF background."
+            + NO_TEXT,
         ),
     ]
 
@@ -446,8 +460,17 @@ def run_generation(species_name: str, sample_id: str, base_style: str, *, dry_ru
         "sampleId": sample_id,
         "approach": (
             "grok-imagine-image-2.0 text→image base + 15 image edits for Idle(4)/Swim(6)/Turn(5); "
-            "magenta chroma-key; nearest-neighbor fit into lab canvases; horizontal strip"
+            "magenta chroma-key; nearest-neighbor fit into lab canvases; horizontal strip; "
+            "shared neutral rest pose on idle0/swim0/swim5/turn0 (+ turn4 exit-left rest)"
         ),
+        "neutral": {
+            "sharedLocalFrame": 0,
+            "sheetFrame": 0,
+            "notes": (
+                "idle0 master rest; swim0+swim5 match idle0; turn0 matches idle0; "
+                "turn4 = left-facing exit rest for flipFacingOnComplete handoff"
+            ),
+        },
         "clips": {"idle": 4, "swim": 6, "turn": 5},
         "resolutions": [f"{w}x{h}" for w, h in RESOLUTIONS],
         "frameCount": FRAMES,
@@ -465,8 +488,8 @@ def run_generation(species_name: str, sample_id: str, base_style: str, *, dry_ru
     print(f"  wrote {meta_path.relative_to(ROOT)}")
     print("DONE")
     print(
-        "Lab tip: register sample in src/data/fish-sheet.ts + LabSampleId, "
-        f"then require assets/{sample_id}/fish-*.png"
+        f"Lab tip: assets/{sample_id}/ sheets use shared neutral local frame 0 "
+        "(idle0/swim0/swim5/turn0; turn4 = left exit rest)."
     )
 
 
