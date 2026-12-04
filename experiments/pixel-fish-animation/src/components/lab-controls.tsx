@@ -59,6 +59,19 @@ function Chip({
   );
 }
 
+function sampleChipLabel(id: LabSampleId): string {
+  switch (id) {
+    case "bass":
+      return "Bass 大嘴黑鱸";
+    case "bass-ai":
+      return "Bass AI";
+    case "trout-ai":
+      return "Trout AI";
+    default:
+      return "Teal";
+  }
+}
+
 export function LabControls({
   sample,
   onSampleChange,
@@ -87,7 +100,7 @@ export function LabControls({
         {fishSamples.map((s) => (
           <Chip
             key={s.id}
-            label={s.chipLabel}
+            label={sampleChipLabel(s.id)}
             selected={sample === s.id}
             onPress={() => onSampleChange(s.id)}
           />

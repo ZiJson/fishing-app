@@ -58,9 +58,7 @@ npm start
 # then press w / i / a, or scan the QR with Expo Go
 ```
 
-Scripts: `npm run web` · `npm run typecheck` · `npm run generate-catalog` · `npm run generate-sheet` · `npm run generate-ai-fish` · `npm run generate-ai-bass`
-
-`generate-catalog` scans `assets/<sample>/fish-*.png` and writes `src/data/generated-sample-catalog.ts` (Metro needs static `require()` — no runtime folder discovery). It also runs via `prestart` / `preweb`.
+Scripts: `npm run web` · `npm run typecheck` · `npm run generate-sheet` · `npm run generate-ai-fish` · `npm run generate-ai-bass`
 
 ### AI species generator
 
@@ -82,7 +80,7 @@ Requires env `XAI_API_KEY`. Raw intermediates: `scripts/_ai_<sample-id>_raw/` (g
 
 ## Lab UI
 
-- **Fish sample:** dynamic chips from whatever `assets/<id>/` folders have a full sheet set
+- **Fish sample:** Teal / Bass 大嘴黑鱸 / Bass AI (+ more when registered)
 - **Resolution:** 32×16 / 48×24 / 64×32 / 96×48
 - **Facing:** ← Left / Right → (`scaleX` mirror)
 - **Animation:** Idle / Swim / Turn
@@ -110,9 +108,9 @@ Requires env `XAI_API_KEY`. Raw intermediates: `scripts/_ai_<sample-id>_raw/` (g
 
 ## How to add a sample or resolution
 
-1. Generate or drop PNG strips under `assets/<sample>/fish-{32x16,48x24,64x32,96x48}.png` (AI: `npm run generate-ai-fish -- --species …`).
-2. Run `npm run generate-catalog` (or just `npm start` — `prestart` regenerates). Lab chips update from the scan; no hand-edited sample list.
-3. Optional: add a display override in `scripts/generate-sample-catalog.py` `DISPLAY`, or ship `generation-meta.json` with a `species` field.
+1. Generate or drop PNG strips under `assets/<sample>/` (AI: `npm run generate-ai-fish -- --species …`).
+2. Register sheets in `src/data/fish-sheet.ts` (`FishSample.sprites` + `fishSamples`).
+3. Extend `LabSampleId` / lab control chips if needed.
 
 ## Isolation
 

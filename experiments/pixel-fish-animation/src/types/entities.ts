@@ -78,11 +78,8 @@ export type AnimationChain = {
   flipFacingAfterTurn?: boolean;
 };
 
-/**
- * Lab sample id = assets/<id>/ folder name.
- * Populated dynamically via scripts/generate-sample-catalog.py (Metro-safe requires).
- */
-export type LabSampleId = string;
+/** Lab sample catalog ids — extend when registering new sheets. */
+export type LabSampleId = "teal" | "bass" | "bass-ai" | "trout-ai";
 
 export type LabResolutionId = "32x16" | "48x24" | "64x32" | "96x48";
 
@@ -96,8 +93,6 @@ export type LabResolution = {
 /** Catalog entry: one fish sample with a sprite sheet per resolution. */
 export type FishSample = {
   id: LabSampleId;
-  /** Short chip label for the lab sample row */
-  chipLabel: string;
   name: string;
   description: string;
   sprites: Record<LabResolutionId, FishSprite>;

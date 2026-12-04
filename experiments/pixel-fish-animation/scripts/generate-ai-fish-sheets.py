@@ -463,17 +463,10 @@ def run_generation(species_name: str, sample_id: str, base_style: str, *, dry_ru
         json.dump(meta, fh, indent=2)
         fh.write("\n")
     print(f"  wrote {meta_path.relative_to(ROOT)}")
-    # Refresh Metro-safe sample chip catalog from assets/
-    try:
-        import runpy
-
-        runpy.run_path(str(Path(__file__).with_name("generate-sample-catalog.py")), run_name="__main__")
-    except Exception as exc:  # noqa: BLE001 — catalog is best-effort after sheets
-        print(f"  catalog refresh skipped: {exc}")
     print("DONE")
     print(
-        f"Lab tip: assets/{sample_id}/ is discovered by npm run generate-catalog "
-        "(also runs on npm start). No manual chip registration needed."
+        "Lab tip: register sample in src/data/fish-sheet.ts + LabSampleId, "
+        f"then require assets/{sample_id}/fish-*.png"
     )
 
 
