@@ -145,7 +145,12 @@ export default function CatchReviewScreen() {
       });
       clearPendingPhotoUri();
       notifyCatchesChanged();
-      router.replace(`/encyclopedia/${id}`);
+      // Review is a modal on the catch stack. Replacing across tabs leaves the
+      // modal presented on iOS — dismiss it first, then open the encyclopedia entry.
+      if (router.canDismiss()) {
+        router.dismiss();
+      }
+      router.navigate(`/encyclopedia/${id}`);
     } catch (err) {
       Alert.alert(
         '儲存失敗',
