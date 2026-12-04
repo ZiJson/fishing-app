@@ -53,7 +53,7 @@ export type AquariumEntity = {
 
 export type LabAnimationName = "idle" | "swim" | "turn";
 
-export type LabSampleId = "teal" | "bass";
+export type LabSampleId = "teal" | "bass" | "bass-ai";
 
 export type LabResolutionId = "32x16" | "48x24" | "64x32" | "96x48";
 

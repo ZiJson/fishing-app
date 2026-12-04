@@ -75,7 +75,13 @@ export function LabControls({
         {fishSamples.map((s) => (
           <Chip
             key={s.id}
-            label={s.id === "bass" ? "Bass 大嘴黑鱸" : "Teal"}
+            label={
+              s.id === "bass"
+                ? "Bass 大嘴黑鱸"
+                : s.id === "bass-ai"
+                  ? "Bass AI"
+                  : "Teal"
+            }
             selected={sample === s.id}
             onPress={() => onSampleChange(s.id)}
           />

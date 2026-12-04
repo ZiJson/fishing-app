@@ -1,0 +1,13 @@
+{
+  "model": "grok-imagine-image-2.0",
+  "endpoint": "POST https://api.x.ai/v1/images/generations + /edits",
+  "approach": "Text→image base (2:1, magenta chroma BG) then 15 image edits for Idle(4)/Swim(6)/Turn(5); magenta chroma-key + pink fringe scrub; nearest-neighbor fit into lab canvases; horizontal 15-frame strips",
+  "clips": {
+    "idle": 4,
+    "swim": 6,
+    "turn": 5
+  },
+  "resolutions": ["32x16", "48x24", "64x32", "96x48"],
+  "frameCount": 15,
+  "sampleId": "bass-ai"
+}

@@ -56,6 +56,13 @@ const bassSprites: Record<LabResolutionId, FishSprite> = {
   "96x48": sprite("bass-96x48", require("../../assets/bass/fish-96x48.png"), 96, 48),
 };
 
+const bassAiSprites: Record<LabResolutionId, FishSprite> = {
+  "32x16": sprite("bass-ai-32x16", require("../../assets/bass-ai/fish-32x16.png"), 32, 16),
+  "48x24": sprite("bass-ai-48x24", require("../../assets/bass-ai/fish-48x24.png"), 48, 24),
+  "64x32": sprite("bass-ai-64x32", require("../../assets/bass-ai/fish-64x32.png"), 64, 32),
+  "96x48": sprite("bass-ai-96x48", require("../../assets/bass-ai/fish-96x48.png"), 96, 48),
+};
+
 export const fishSamples: FishSample[] = [
   {
     id: "teal",
@@ -69,11 +76,18 @@ export const fishSamples: FishSample[] = [
     description: "大嘴黑鱸 — mottling, big jaw, dual dorsal",
     sprites: bassSprites,
   },
+  {
+    id: "bass-ai",
+    name: "Bass AI (Grok)",
+    description: "大嘴黑鱸 — grok-imagine-image-2.0 pixel art sheets",
+    sprites: bassAiSprites,
+  },
 ];
 
 export const samplesById: Record<LabSampleId, FishSample> = {
   teal: fishSamples[0],
   bass: fishSamples[1],
+  "bass-ai": fishSamples[2],
 };
 
 /** @deprecated Prefer samplesById + resolution; kept for older imports. */

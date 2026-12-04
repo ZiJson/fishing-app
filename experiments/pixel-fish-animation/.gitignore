@@ -5,3 +5,4 @@ web-build/
 expo-env.d.ts
 *.tsbuildinfo
 .DS_Store
+scripts/_ai_bass_raw/
