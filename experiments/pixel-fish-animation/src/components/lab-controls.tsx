@@ -2,18 +2,24 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
   fishSamples,
+  IDLE_VARIANTS,
   LAB_ACTIONS,
   LAB_FPS_OPTIONS,
   LAB_RESOLUTIONS,
   LAB_SCALE_OPTIONS,
   LAB_STANCES,
+  SWIM_VARIANTS,
+  TURN_VARIANTS,
 } from '@/data/fish-sheet';
 import type {
+  IdleVariantId,
   LabActionId,
   LabFacing,
   LabResolutionId,
   LabSampleId,
   LabStanceId,
+  SwimVariantId,
+  TurnVariantId,
 } from '@/types/entities';
 
 type Props = {
@@ -23,6 +29,12 @@ type Props = {
   onResolutionChange: (id: LabResolutionId) => void;
   stance: LabStanceId;
   onStanceChange: (id: LabStanceId) => void;
+  idleVariant: IdleVariantId;
+  onIdleVariantChange: (id: IdleVariantId) => void;
+  swimVariant: SwimVariantId;
+  onSwimVariantChange: (id: SwimVariantId) => void;
+  turnVariant: TurnVariantId;
+  onTurnVariantChange: (id: TurnVariantId) => void;
   action: LabActionId | null;
   onActionPress: (id: LabActionId) => void;
   actionLocked: boolean;
@@ -95,6 +107,12 @@ export function LabControls({
   onResolutionChange,
   stance,
   onStanceChange,
+  idleVariant,
+  onIdleVariantChange,
+  swimVariant,
+  onSwimVariantChange,
+  turnVariant,
+  onTurnVariantChange,
   action,
   onActionPress,
   actionLocked,
@@ -159,15 +177,58 @@ export function LabControls({
         ))}
       </View>
 
+      {stance === 'idle' ? (
+        <>
+          <Text style={styles.section}>Idle pose 變體</Text>
+          <View style={styles.row}>
+            {IDLE_VARIANTS.map((v) => (
+              <Chip
+                key={v.id}
+                label={`${v.name} · ${v.label}`}
+                selected={idleVariant === v.id}
+                onPress={() => onIdleVariantChange(v.id as IdleVariantId)}
+              />
+            ))}
+          </View>
+        </>
+      ) : (
+        <>
+          <Text style={styles.section}>Swim pose 變體</Text>
+          <View style={styles.row}>
+            {SWIM_VARIANTS.map((v) => (
+              <Chip
+                key={v.id}
+                label={`${v.name} · ${v.label}`}
+                selected={swimVariant === v.id}
+                onPress={() => onSwimVariantChange(v.id as SwimVariantId)}
+              />
+            ))}
+          </View>
+        </>
+      )}
+
       <Text style={styles.section}>Action 一般</Text>
       <View style={styles.row}>
         {LAB_ACTIONS.map((a) => (
           <Chip
             key={a.id}
-            label={action === a.id ? `${a.clip.name}…` : a.clip.name}
+            label={action === a.id ? `${a.label}…` : a.label}
             selected={action === a.id}
             disabled={actionLocked}
             onPress={() => onActionPress(a.id)}
+          />
+        ))}
+      </View>
+
+      <Text style={styles.section}>Turn pose 變體</Text>
+      <View style={styles.row}>
+        {TURN_VARIANTS.map((v) => (
+          <Chip
+            key={v.id}
+            label={`${v.name} · ${v.label}`}
+            selected={turnVariant === v.id}
+            disabled={actionLocked}
+            onPress={() => onTurnVariantChange(v.id as TurnVariantId)}
           />
         ))}
       </View>

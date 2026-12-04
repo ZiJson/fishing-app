@@ -12,7 +12,6 @@ import {
   getActionClip,
   getActionSheet,
   getStanceClip,
-  pickRandomIdleVariant,
   samplesById,
 } from '@/data/fish-sheet';
 import { useSpriteAnimation } from '@/hooks/use-sprite-animation';
@@ -24,13 +23,17 @@ import type {
   LabResolutionId,
   LabSampleId,
   LabStanceId,
+  SwimVariantId,
+  TurnVariantId,
 } from '@/types/entities';
 
 export function LabScreen() {
   const [sample, setSample] = useState<LabSampleId>(DEFAULT_SAMPLE);
   const [resolution, setResolution] = useState<LabResolutionId>(DEFAULT_RESOLUTION);
   const [stance, setStance] = useState<LabStanceId>(DEFAULT_STANCE);
-  const [idleVariant, setIdleVariant] = useState<IdleVariantId>(() => pickRandomIdleVariant());
+  const [idleVariant, setIdleVariant] = useState<IdleVariantId>('idle1');
+  const [swimVariant, setSwimVariant] = useState<SwimVariantId>('swim1');
+  const [turnVariant, setTurnVariant] = useState<TurnVariantId>('turn1');
   /**
    * Desired stance while waiting for neutral handoff, or queued during an action.
    * Applied when the current clip reaches its rest pose / action completes.
@@ -45,8 +48,11 @@ export function LabScreen() {
   const [playing, setPlaying] = useState(true);
 
   const activeClip = useMemo(
-    () => (action != null ? getActionClip(action) : getStanceClip(stance, idleVariant)),
-    [action, stance, idleVariant]
+    () =>
+      action != null
+        ? getActionClip(action, turnVariant)
+        : getStanceClip(stance, idleVariant, swimVariant),
+    [action, stance, idleVariant, swimVariant, turnVariant]
   );
   const sprite = getActionSheet(sample, resolution, activeClip.action);
   const sampleMeta = samplesById[sample];
@@ -59,15 +65,11 @@ export function LabScreen() {
     (pendingAction != null || (pendingStance != null && pendingStance !== stance));
 
   const finishAction = useCallback((finished: AnimationClip) => {
-    // Exit frame is authored as rest facing the new heading; flip scaleX for stance sheets.
     if (finished.flipFacingOnComplete) {
       setFacing((f) => (f === 'right' ? 'left' : 'right'));
     }
     setPendingStance((queued) => {
-      if (queued != null) {
-        if (queued === 'idle') setIdleVariant(pickRandomIdleVariant());
-        setStance(queued);
-      }
+      if (queued != null) setStance(queued);
       return null;
     });
     setPendingAction(null);
@@ -80,7 +82,6 @@ export function LabScreen() {
       if (pendingAction != null) {
         const next = pendingAction;
         setPendingAction(null);
-        // Keep pendingStance queued across the action if user asked mid-settle.
         setAction(next);
         setPlaying(true);
         return;
@@ -88,7 +89,6 @@ export function LabScreen() {
       if (pendingStance != null && pendingStance !== stance) {
         const next = pendingStance;
         setPendingStance(null);
-        if (next === 'idle') setIdleVariant(pickRandomIdleVariant());
         setStance(next);
         setPlaying(true);
       }
@@ -108,7 +108,6 @@ export function LabScreen() {
   const onStanceChange = useCallback(
     (id: LabStanceId) => {
       if (action != null || pendingAction != null) {
-        // Queue until the current / pending general action finishes.
         setPendingStance(id);
         return;
       }
@@ -116,18 +115,41 @@ export function LabScreen() {
         setPendingStance(null);
         return;
       }
-      // Wait for current stance's neutral frame, then switch (no mid-wag cut).
       setPendingStance(id);
       setPlaying(true);
     },
     [action, pendingAction, stance]
   );
 
+  const onIdleVariantChange = useCallback(
+    (id: IdleVariantId) => {
+      setIdleVariant(id);
+      if (stance !== 'idle' && action == null && pendingAction == null) {
+        setPendingStance('idle');
+      }
+      setPlaying(true);
+    },
+    [stance, action, pendingAction]
+  );
+
+  const onSwimVariantChange = useCallback(
+    (id: SwimVariantId) => {
+      setSwimVariant(id);
+      if (stance !== 'swim' && action == null && pendingAction == null) {
+        setPendingStance('swim');
+      }
+      setPlaying(true);
+    },
+    [stance, action, pendingAction]
+  );
+
+  const onTurnVariantChange = useCallback((id: TurnVariantId) => {
+    setTurnVariant(id);
+  }, []);
+
   const onActionPress = useCallback(
     (id: LabActionId) => {
-      // While a general action plays (or is settling in), ignore further actions.
       if (action != null || pendingAction != null) return;
-      // Wait for stance rest pose, then start Turn (Swim→Turn never mid-wag).
       setPendingAction(id);
       setPlaying(true);
     },
@@ -141,7 +163,6 @@ export function LabScreen() {
 
   const onResolutionChange = useCallback((id: LabResolutionId) => {
     setResolution(id);
-    // Drop scale a bit at larger canvases so the stage still fits on phone.
     if (id === '96x48') setScale((s) => Math.min(s, 4));
     else if (id === '64x32') setScale((s) => Math.min(s, 6));
     setPlaying(true);
@@ -189,14 +210,14 @@ export function LabScreen() {
           <ModeTabs />
           <Text style={styles.brand}>Pixel Fish Lab</Text>
           <Text style={styles.sub}>
-            Playground · facing · stance / action · per-action sheets · neutral handoff
+            Playground · pose variants · stance / action · neutral handoff
           </Text>
         </View>
 
         <View style={styles.stage}>
           <View style={styles.water}>
             <SpritePlayer
-              key={`${sample}-${resolution}-${activeClip.action}`}
+              key={`${sample}-${resolution}-${activeClip.action}-${activeClip.id}`}
               sprite={sprite}
               sheetFrame={sheetFrame}
               scale={scale}
@@ -204,8 +225,8 @@ export function LabScreen() {
             />
           </View>
           <Text style={styles.hint}>
-            {sampleMeta.description} · canvas {sprite.frameWidth}×{sprite.frameHeight} ·{' '}
-            {activeClip.action}-sheet {sprite.frameWidth * sprite.frameCount}×{sprite.frameHeight}
+            {sampleMeta.description} · {activeClip.action}-sheet · variant {activeClip.id} · canvas{' '}
+            {sprite.frameWidth}×{sprite.frameHeight}
           </Text>
         </View>
 
@@ -217,6 +238,12 @@ export function LabScreen() {
             onResolutionChange={onResolutionChange}
             stance={displayStance}
             onStanceChange={onStanceChange}
+            idleVariant={idleVariant}
+            onIdleVariantChange={onIdleVariantChange}
+            swimVariant={swimVariant}
+            onSwimVariantChange={onSwimVariantChange}
+            turnVariant={turnVariant}
+            onTurnVariantChange={onTurnVariantChange}
             action={action ?? pendingAction}
             onActionPress={onActionPress}
             actionLocked={actionLocked}

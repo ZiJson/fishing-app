@@ -1,6 +1,7 @@
 /**
  * Lightweight domain concepts for the pixel-fish pipeline.
  * Per-action sheets: idle-sheet / swim-sheet / turn-sheet under assets/<sample>/<res>/.
+ * Each sheet packs ≥2 pose sub-variants as contiguous frame ranges.
  */
 
 /** One action sheet asset: PNG strip + frame geometry. */
@@ -22,13 +23,15 @@ export type ClipKind = 'stance' | 'action';
 
 export type MouthBehavior = 'closed' | 'open-close';
 
+export type ActionKind = 'idle' | 'swim' | 'turn';
+
 /** Named clip on an action sheet (indices into that sheet). */
 export type AnimationClip = {
   id: string;
   name: string;
   kind: ClipKind;
   /** Which action sheet this clip reads from */
-  action: 'idle' | 'swim' | 'turn';
+  action: ActionKind;
   /** inclusive start frame index on that sheet */
   startFrame: number;
   /** number of frames in this clip */
@@ -66,8 +69,11 @@ export type LabStanceId = 'idle' | 'swim';
 
 export type LabActionId = 'turn';
 
-/** Idle variant ids packed on idle-sheet.png */
+/** Pose sub-variant ids packed on per-action sheets */
 export type IdleVariantId = 'idle1' | 'idle2' | 'idle3';
+export type SwimVariantId = 'swim1' | 'swim2';
+export type TurnVariantId = 'turn1' | 'turn2';
+export type PoseVariantId = IdleVariantId | SwimVariantId | TurnVariantId;
 
 export type LabSampleId = 'bass-ai' | 'trout-ai' | 'shark-ai';
 

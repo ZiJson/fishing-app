@@ -1,4 +1,5 @@
 import type {
+  ActionKind,
   ActionSheet,
   AnimationClip,
   FishSample,
@@ -8,18 +9,29 @@ import type {
   LabResolutionId,
   LabSampleId,
   LabStanceId,
+  PoseVariantId,
   SampleActionSheets,
+  SwimVariantId,
+  TurnVariantId,
 } from '@/types/entities';
 
 /**
  * Per-action sheets under assets/<sample>/<W>x<H>/{idle,swim,turn}-sheet.png
  *
- * Idle sheet packs variants:
- *   idle1 0–3  (4, mouth closed)
- *   idle2 4–9  (6, mouth open-close)
- *   idle3 10–13 (4, mouth closed)
- * Swim sheet: 6 frames · Turn sheet: 5 frames
- * Neutral: every clip/variant local frame 0 = shared rest pose.
+ * Every action packs ≥2 pose sub-variants (frame ranges, local frame 0 = neutral):
+ *
+ * idle-sheet.png (14 frames)
+ *   idle1  0–3   (4, mouth closed)
+ *   idle2  4–9   (6, mouth open-close)
+ *   idle3  10–13 (4, mouth closed fin flick)
+ *
+ * swim-sheet.png (12 frames)
+ *   swim1  0–5   (6, cruise S-curve)
+ *   swim2  6–11  (6, deep / aggressive wag)
+ *
+ * turn-sheet.png (10 frames)
+ *   turn1  0–4   (5, standard SE→front→SW)
+ *   turn2  5–9   (5, banked / tight roll)
  */
 
 export const SHARED_NEUTRAL_LOCAL_FRAME = 0;
@@ -36,8 +48,8 @@ export const DEFAULT_SAMPLE: LabSampleId = 'bass-ai';
 export const DEFAULT_STANCE: LabStanceId = 'swim';
 
 const IDLE_SHEET_FRAMES = 14;
-const SWIM_SHEET_FRAMES = 6;
-const TURN_SHEET_FRAMES = 5;
+const SWIM_SHEET_FRAMES = 12;
+const TURN_SHEET_FRAMES = 10;
 
 function sheet(
   id: string,
@@ -186,19 +198,19 @@ export const fishSamples: FishSample[] = [
   {
     id: 'bass-ai',
     name: 'Bass AI (Grok)',
-    description: '大嘴黑鱸 — per-action AI sheets',
+    description: '大嘴黑鱸 — per-action AI sheets (≥2 pose variants each)',
     sheets: bassAiSheets,
   },
   {
     id: 'trout-ai',
     name: 'Trout AI (Grok)',
-    description: 'Rainbow trout — per-action AI sheets',
+    description: 'Rainbow trout — per-action AI sheets (≥2 pose variants each)',
     sheets: troutAiSheets,
   },
   {
     id: 'shark-ai',
     name: 'Shark AI (Grok)',
-    description: 'Reef shark — per-action AI sheets',
+    description: 'Reef shark — per-action AI sheets (≥2 pose variants each)',
     sheets: sharkAiSheets,
   },
 ];
@@ -209,82 +221,182 @@ export const samplesById: Record<LabSampleId, FishSample> = {
   'shark-ai': fishSamples[2],
 };
 
-/** Idle variants on idle-sheet.png */
-export const IDLE_VARIANTS: {
-  id: IdleVariantId;
+export type PoseVariantDef = {
+  id: PoseVariantId;
+  action: ActionKind;
   startFrame: number;
   frameCount: number;
-  mouth: 'closed' | 'open-close';
   name: string;
-}[] = [
-  { id: 'idle1', startFrame: 0, frameCount: 4, mouth: 'closed', name: 'Idle 1' },
-  { id: 'idle2', startFrame: 4, frameCount: 6, mouth: 'open-close', name: 'Idle 2' },
-  { id: 'idle3', startFrame: 10, frameCount: 4, mouth: 'closed', name: 'Idle 3' },
+  label: string;
+  mouth?: 'closed' | 'open-close';
+  kind: 'stance' | 'action';
+  fps: number;
+  loop: boolean;
+  frameDuration?: number[];
+  flipFacingOnComplete?: boolean;
+};
+
+/** Idle variants on idle-sheet.png */
+export const IDLE_VARIANTS: PoseVariantDef[] = [
+  {
+    id: 'idle1',
+    action: 'idle',
+    startFrame: 0,
+    frameCount: 4,
+    mouth: 'closed',
+    name: 'Idle 1',
+    label: 'Closed',
+    kind: 'stance',
+    fps: 8,
+    loop: true,
+  },
+  {
+    id: 'idle2',
+    action: 'idle',
+    startFrame: 4,
+    frameCount: 6,
+    mouth: 'open-close',
+    name: 'Idle 2',
+    label: 'Mouth',
+    kind: 'stance',
+    fps: 8,
+    loop: true,
+  },
+  {
+    id: 'idle3',
+    action: 'idle',
+    startFrame: 10,
+    frameCount: 4,
+    mouth: 'closed',
+    name: 'Idle 3',
+    label: 'Fins',
+    kind: 'stance',
+    fps: 8,
+    loop: true,
+  },
 ];
 
-export function pickRandomIdleVariant(): IdleVariantId {
-  const i = Math.floor(Math.random() * IDLE_VARIANTS.length);
-  return IDLE_VARIANTS[i].id;
+/** Swim variants on swim-sheet.png */
+export const SWIM_VARIANTS: PoseVariantDef[] = [
+  {
+    id: 'swim1',
+    action: 'swim',
+    startFrame: 0,
+    frameCount: 6,
+    name: 'Swim 1',
+    label: 'Cruise',
+    kind: 'stance',
+    fps: 10,
+    loop: true,
+  },
+  {
+    id: 'swim2',
+    action: 'swim',
+    startFrame: 6,
+    frameCount: 6,
+    name: 'Swim 2',
+    label: 'Deep wag',
+    kind: 'stance',
+    fps: 12,
+    loop: true,
+  },
+];
+
+/** Turn variants on turn-sheet.png */
+export const TURN_VARIANTS: PoseVariantDef[] = [
+  {
+    id: 'turn1',
+    action: 'turn',
+    startFrame: 0,
+    frameCount: 5,
+    name: 'Turn 1',
+    label: 'Standard',
+    kind: 'action',
+    fps: 8,
+    loop: false,
+    frameDuration: [120, 120, 140, 120, 120],
+    flipFacingOnComplete: true,
+  },
+  {
+    id: 'turn2',
+    action: 'turn',
+    startFrame: 5,
+    frameCount: 5,
+    name: 'Turn 2',
+    label: 'Banked',
+    kind: 'action',
+    fps: 9,
+    loop: false,
+    frameDuration: [100, 110, 130, 110, 100],
+    flipFacingOnComplete: true,
+  },
+];
+
+export function variantsForAction(action: ActionKind): PoseVariantDef[] {
+  switch (action) {
+    case 'idle':
+      return IDLE_VARIANTS;
+    case 'swim':
+      return SWIM_VARIANTS;
+    case 'turn':
+      return TURN_VARIANTS;
+  }
 }
 
-export function getIdleVariantClip(variantId: IdleVariantId): AnimationClip {
-  const v = IDLE_VARIANTS.find((x) => x.id === variantId) ?? IDLE_VARIANTS[0];
+function pickRandomFrom<T>(items: T[]): T {
+  return items[Math.floor(Math.random() * items.length)];
+}
+
+export function pickRandomIdleVariant(): IdleVariantId {
+  return pickRandomFrom(IDLE_VARIANTS).id as IdleVariantId;
+}
+
+export function pickRandomSwimVariant(): SwimVariantId {
+  return pickRandomFrom(SWIM_VARIANTS).id as SwimVariantId;
+}
+
+export function pickRandomTurnVariant(): TurnVariantId {
+  return pickRandomFrom(TURN_VARIANTS).id as TurnVariantId;
+}
+
+export function getPoseVariantDef(id: PoseVariantId): PoseVariantDef {
+  const all = [...IDLE_VARIANTS, ...SWIM_VARIANTS, ...TURN_VARIANTS];
+  return all.find((v) => v.id === id) ?? SWIM_VARIANTS[0];
+}
+
+export function getVariantClip(variantId: PoseVariantId): AnimationClip {
+  const v = getPoseVariantDef(variantId);
   return {
     id: v.id,
     name: v.name,
-    kind: 'stance',
-    action: 'idle',
+    kind: v.kind,
+    action: v.action,
     startFrame: v.startFrame,
     frameCount: v.frameCount,
-    fps: 8,
-    loop: true,
+    fps: v.fps,
+    loop: v.loop,
+    frameDuration: v.frameDuration,
     neutralLocalFrame: SHARED_NEUTRAL_LOCAL_FRAME,
+    flipFacingOnComplete: v.flipFacingOnComplete,
     mouth: v.mouth,
   };
 }
 
-export const swimClip: AnimationClip = {
-  id: 'swim',
-  name: 'Swim',
-  kind: 'stance',
-  action: 'swim',
-  startFrame: 0,
-  frameCount: SWIM_SHEET_FRAMES,
-  fps: 10,
-  loop: true,
-  neutralLocalFrame: SHARED_NEUTRAL_LOCAL_FRAME,
-};
+/** @deprecated use getVariantClip('idle1'|…) */
+export function getIdleVariantClip(variantId: IdleVariantId): AnimationClip {
+  return getVariantClip(variantId);
+}
 
-export const turnClip: AnimationClip = {
-  id: 'turn',
-  name: 'Turn',
-  kind: 'action',
-  action: 'turn',
-  startFrame: 0,
-  frameCount: TURN_SHEET_FRAMES,
-  fps: 8,
-  loop: false,
-  frameDuration: [120, 120, 140, 120, 120],
-  neutralLocalFrame: SHARED_NEUTRAL_LOCAL_FRAME,
-  flipFacingOnComplete: true,
-};
-
-export const clipsById: Record<string, AnimationClip> = {
-  idle1: getIdleVariantClip('idle1'),
-  idle2: getIdleVariantClip('idle2'),
-  idle3: getIdleVariantClip('idle3'),
-  swim: swimClip,
-  turn: turnClip,
-};
+export const clipsById: Record<string, AnimationClip> = Object.fromEntries(
+  [...IDLE_VARIANTS, ...SWIM_VARIANTS, ...TURN_VARIANTS].map((v) => [v.id, getVariantClip(v.id)])
+);
 
 export const LAB_STANCES: { id: LabStanceId; label: string }[] = [
   { id: 'idle', label: 'Idle' },
   { id: 'swim', label: 'Swim' },
 ];
 
-export const LAB_ACTIONS: { id: LabActionId; clip: AnimationClip }[] = [
-  { id: 'turn', clip: turnClip },
-];
+export const LAB_ACTIONS: { id: LabActionId; label: string }[] = [{ id: 'turn', label: 'Turn' }];
 
 export const LAB_FPS_OPTIONS = [6, 8, 10, 12] as const;
 export const LAB_SCALE_OPTIONS = [4, 6, 8, 12] as const;
@@ -292,7 +404,7 @@ export const LAB_SCALE_OPTIONS = [4, 6, 8, 12] as const;
 export function getActionSheet(
   sampleId: LabSampleId,
   resolutionId: LabResolutionId,
-  action: 'idle' | 'swim' | 'turn'
+  action: ActionKind
 ): ActionSheet {
   return samplesById[sampleId].sheets[resolutionId][action];
 }
@@ -304,12 +416,21 @@ export function getSprite(sampleId: LabSampleId, resolutionId: LabResolutionId):
 
 export function getStanceClip(
   stanceId: LabStanceId,
-  idleVariant: IdleVariantId = 'idle1'
+  idleVariant: IdleVariantId = 'idle1',
+  swimVariant: SwimVariantId = 'swim1'
 ): AnimationClip {
-  if (stanceId === 'idle') return getIdleVariantClip(idleVariant);
-  return swimClip;
+  if (stanceId === 'idle') return getVariantClip(idleVariant);
+  return getVariantClip(swimVariant);
 }
 
-export function getActionClip(actionId: LabActionId): AnimationClip {
-  return clipsById[actionId];
+export function getActionClip(
+  actionId: LabActionId,
+  turnVariant: TurnVariantId = 'turn1'
+): AnimationClip {
+  if (actionId === 'turn') return getVariantClip(turnVariant);
+  return getVariantClip(turnVariant);
+}
+
+export function defaultVariantForStance(stanceId: LabStanceId): PoseVariantId {
+  return stanceId === 'idle' ? 'idle1' : 'swim1';
 }

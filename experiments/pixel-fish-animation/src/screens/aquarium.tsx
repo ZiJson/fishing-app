@@ -133,8 +133,8 @@ export function AquariumScreen() {
           ))}
         </View>
         <Text style={styles.note}>
-          No manual controls — the fish cruises, bursts, idles (random idle1/2/3), and turns at
-          walls or on its own. Samples: Bass AI · Trout AI · Shark AI.
+          No manual controls — cruises (swim1/2), bursts (swim2), idles (random idle1/2/3), and
+          turns (random turn1/2) at walls or on its own. Samples: Bass AI · Trout AI · Shark AI.
         </Text>
       </View>
     </SafeAreaView>

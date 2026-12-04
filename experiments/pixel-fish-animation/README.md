@@ -32,15 +32,19 @@ assets/<sample-id>/<W>x<H>/
 | `64x32` | 64×32 |
 | `96x48` | 96×48 |
 
-### Idle sheet packing
+### Pose variant packing (≥2 per action)
 
-| Variant | Sheet indices | Frames | Mouth |
-| --- | --- | --- | --- |
-| idle1 | 0–3 | 4 | closed |
-| idle2 | 4–9 | 6 | open-close |
-| idle3 | 10–13 | 4 | closed |
+| Sheet | Variant | Indices | Frames | Notes |
+| --- | --- | --- | --- | --- |
+| idle-sheet | idle1 | 0–3 | 4 | mouth closed |
+| idle-sheet | idle2 | 4–9 | 6 | mouth open-close |
+| idle-sheet | idle3 | 10–13 | 4 | fin flick, mouth closed |
+| swim-sheet | swim1 | 0–5 | 6 | cruise S-curve |
+| swim-sheet | swim2 | 6–11 | 6 | deep / aggressive wag |
+| turn-sheet | turn1 | 0–4 | 5 | standard SE→front→SW |
+| turn-sheet | turn2 | 5–9 | 5 | banked / tight roll |
 
-Swim sheet: 6 frames · Turn sheet: 5 frames.
+Playground exposes pose-variant chips for the active stance and for Turn.
 
 ## Shared animation map
 
@@ -49,8 +53,8 @@ AI fish: `scripts/generate-ai-fish-sheets.py` (needs `XAI_API_KEY`, pillow).
 | Clip | Kind | Sheet | Frames | Default FPS | Loop |
 | --- | --- | --- | --- | --- | --- |
 | Idle 1/2/3 | stance 常駐 | idle-sheet | 4 / 6 / 4 | 8 | yes |
-| Swim | stance 常駐 | swim-sheet | 6 | 10 | yes |
-| Turn | action 一般 | turn-sheet | 5 | 8 (+ optional `frameDuration`) | no |
+| Swim 1/2 | stance 常駐 | swim-sheet | 6 / 6 | 10 / 12 | yes |
+| Turn 1/2 | action 一般 | turn-sheet | 5 / 5 | 8 / 9 (+ `frameDuration`) | no |
 
 Turn sequence: right → SE → front → SW → left.
 
@@ -97,8 +101,9 @@ Top tabs: **Playground** (`/`) · **Aquarium** (`/aquarium`)
 - **Fish sample:** Bass AI / Trout AI / Shark AI
 - **Resolution:** 32×16 / 48×24 / 64×32 / 96×48
 - **Facing:** ← Left / Right → (`scaleX` mirror)
-- **Stance 常駐:** Idle / Swim (switches settle to neutral first; Idle picks random variant)
-- **Action 一般:** Turn (settles stance to neutral, then plays; locked while pending/playing)
+- **Stance 常駐:** Idle / Swim (switches settle to neutral first)
+- **Pose 變體:** Idle 1–3 · Swim 1–2 · Turn 1–2 (preview/switch any variant)
+- **Action 一般:** Turn (uses selected turn variant; settles to neutral first; locked while pending/playing)
 - FPS: 6 / 8 / 10 / 12
 - Scale: 4× / 6× / 8× / 12× (auto-caps a bit when picking large canvases)
 - Play / Pause / Restart

@@ -5,6 +5,8 @@ import {
   getActionSheet,
   getStanceClip,
   pickRandomIdleVariant,
+  pickRandomSwimVariant,
+  pickRandomTurnVariant,
 } from '@/data/fish-sheet';
 import { useSpriteAnimation } from '@/hooks/use-sprite-animation';
 import type {
@@ -16,6 +18,8 @@ import type {
   LabResolutionId,
   LabSampleId,
   LabStanceId,
+  SwimVariantId,
+  TurnVariantId,
 } from '@/types/entities';
 
 type Options = {
@@ -68,7 +72,8 @@ function fpsForMotion(opts: {
 /**
  * Fully autonomous aquarium fish: swim / idle / turn with neutral handoffs,
  * boundary + random turns, occasional speed bursts, gentle vertical bob.
- * Uses per-action sheets (idle/swim/turn) and random idle variants.
+ * Picks random pose variants for idle / swim / turn (not locked to variant 0).
+ * Cruise prefers swim1; burst prefers swim2.
  */
 export function useAquariumFish({
   sampleId,
@@ -80,6 +85,8 @@ export function useAquariumFish({
 }: Options) {
   const [stance, setStance] = useState<LabStanceId>('swim');
   const [idleVariant, setIdleVariant] = useState<IdleVariantId>(() => pickRandomIdleVariant());
+  const [swimVariant, setSwimVariant] = useState<SwimVariantId>('swim1');
+  const [turnVariant, setTurnVariant] = useState<TurnVariantId>(() => pickRandomTurnVariant());
   const [pendingStance, setPendingStance] = useState<LabStanceId | null>(null);
   const [pendingAction, setPendingAction] = useState<LabActionId | null>(null);
   const [action, setAction] = useState<LabActionId | null>(null);
@@ -89,8 +96,11 @@ export function useAquariumFish({
   const [horizontalSpeed, setHorizontalSpeed] = useState(CRUISE_SPEED);
 
   const activeClip = useMemo(
-    () => (action != null ? getActionClip(action) : getStanceClip(stance, idleVariant)),
-    [action, stance, idleVariant]
+    () =>
+      action != null
+        ? getActionClip(action, turnVariant)
+        : getStanceClip(stance, idleVariant, swimVariant),
+    [action, stance, idleVariant, swimVariant, turnVariant]
   );
   const sprite: ActionSheet = getActionSheet(sampleId, resolutionId, activeClip.action);
   const fishW = sprite.frameWidth * scale;
@@ -133,6 +143,7 @@ export function useAquariumFish({
 
   const requestTurn = useCallback(() => {
     if (actionRef.current != null || pendingActionRef.current != null) return;
+    setTurnVariant(pickRandomTurnVariant());
     setPendingAction('turn');
     setPhase('turning');
   }, []);
@@ -161,6 +172,7 @@ export function useAquariumFish({
       setPendingStance((queued) => {
         const next = queued ?? 'swim';
         if (next === 'idle') setIdleVariant(pickRandomIdleVariant());
+        if (next === 'swim') setSwimVariant('swim1');
         setStance(next);
         stanceRef.current = next;
         return null;
@@ -189,6 +201,9 @@ export function useAquariumFish({
         const next = pendingStance;
         setPendingStance(null);
         if (next === 'idle') setIdleVariant(pickRandomIdleVariant());
+        if (next === 'swim' && phaseRef.current !== 'burst') {
+          setSwimVariant(Math.random() < 0.35 ? pickRandomSwimVariant() : 'swim1');
+        }
         setStance(next);
         stanceRef.current = next;
       }
@@ -211,7 +226,6 @@ export function useAquariumFish({
   useEffect(() => {
     const maxX = Math.max(MARGIN, tankW - fishW - MARGIN);
     const maxY = Math.max(MARGIN, tankH - fishH - MARGIN);
-    // Clamp position to the new bounds (layout-driven, not state sync).
     // eslint-disable-next-line react-hooks/set-state-in-effect -- tank resize clamp
     setX((v) => Math.min(Math.max(MARGIN, v), maxX));
     setY((v) => {
@@ -240,7 +254,6 @@ export function useAquariumFish({
       const leftEdge = xRef.current <= MARGIN + 2;
       const rightEdge = xRef.current >= maxX - 2;
 
-      // Boundary: turn when swimming into a wall.
       if (!busy) {
         if (
           (facingRef.current === 'right' && rightEdge) ||
@@ -250,23 +263,25 @@ export function useAquariumFish({
         }
       }
 
-      // Periodic decisions while free.
       if (!busy && now >= nextDecideAtRef.current) {
         nextDecideAtRef.current = now + rand(2200, 5200);
         const roll = Math.random();
         if (roll < 0.18) {
           requestTurn();
         } else if (roll < 0.32) {
+          setIdleVariant(pickRandomIdleVariant());
           requestStance('idle');
           setPhase('idle');
           setSpeed(IDLE_DRIFT);
           nextDecideAtRef.current = now + rand(1200, 2800);
         } else if (roll < 0.48) {
+          setSwimVariant('swim2'); // burst uses deep-wag variant
           requestStance('swim');
           setPhase('burst');
           setSpeed(BURST_SPEED);
           burstUntilRef.current = now + rand(700, 1400);
         } else {
+          setSwimVariant(Math.random() < 0.25 ? 'swim2' : 'swim1');
           requestStance('swim');
           setPhase('cruise');
           setSpeed(CRUISE_SPEED);
@@ -275,10 +290,10 @@ export function useAquariumFish({
 
       if (phaseRef.current === 'burst' && now >= burstUntilRef.current && !busy) {
         setPhase('cruise');
+        setSwimVariant('swim1');
         setSpeed(CRUISE_SPEED);
       }
 
-      // Horizontal motion only while swimming (and not mid-turn).
       const moving =
         !busy &&
         actionRef.current == null &&
@@ -292,12 +307,10 @@ export function useAquariumFish({
         xRef.current = nx;
         setX(nx);
       } else if (!busy && stanceRef.current === 'idle') {
-        // Tiny idle drift toward mid-depth.
         const target = tankH * 0.45;
         baseYRef.current += (target - baseYRef.current) * Math.min(1, dt * 0.4);
       }
 
-      // Gentle bob while swimming.
       bobTRef.current += dt;
       if (stanceRef.current === 'swim' && !busy) {
         const bob = Math.sin(bobTRef.current * Math.PI * 2 * BOB_HZ) * BOB_AMP;
@@ -310,7 +323,6 @@ export function useAquariumFish({
         setY(ny);
       }
 
-      // Keep baseY in band when cruising.
       if (moving && Math.random() < dt * 0.35) {
         baseYRef.current = Math.min(
           Math.max(MARGIN + 8, baseYRef.current + rand(-18, 18)),
@@ -340,5 +352,8 @@ export function useAquariumFish({
     sprite,
     fishW,
     fishH,
+    idleVariant,
+    swimVariant,
+    turnVariant,
   };
 }
