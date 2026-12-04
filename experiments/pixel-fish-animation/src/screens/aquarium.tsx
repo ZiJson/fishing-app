@@ -110,7 +110,8 @@ export function AquariumScreen() {
         </View>
         <Text style={styles.hint}>
           {sampleMeta.name} · {fish.activeClip.name}
-          {fish.action ? " (action)" : ` · ${fish.phase}`} · face {fish.facing}
+          {fish.action ? " (action)" : ` · ${fish.phase}`} · {Math.round(fish.horizontalSpeed)} px/s ·{" "}
+          {fish.animFps} fps · face {fish.facing}
         </Text>
       </View>
 

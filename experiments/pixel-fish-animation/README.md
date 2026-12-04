@@ -97,7 +97,7 @@ Top tabs: **Playground** (`/`) · **Aquarium** (`/aquarium`)
 
 ### Aquarium (Free mode)
 
-Fully autonomous fish in a simple 2D tank — no manual stance/action controls. Cruises, occasional speed bursts, short idles, turns at walls or randomly, using Idle/Swim/Turn + neutral handoffs. Sample/resolution chips only. Default sample: Bass AI.
+Fully autonomous fish in a simple 2D tank — no manual stance/action controls. Cruises, occasional speed bursts, short idles, turns at walls or randomly, using Idle/Swim/Turn + neutral handoffs. Swim anim FPS scales with horizontal speed (cruise baseline 10; burst faster; idle slower). Sample/resolution chips only. Default sample: Bass AI.
 
 ## Runtime sheet usage
 

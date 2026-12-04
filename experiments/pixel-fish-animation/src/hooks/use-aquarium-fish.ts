@@ -29,8 +29,31 @@ const MARGIN = 12;
 const BOB_AMP = 5;
 const BOB_HZ = 0.35;
 
+/** Cruise swim FPS baseline; swim FPS scales with horizontal speed / CRUISE_SPEED. */
+const CRUISE_FPS = 10;
+const MIN_SWIM_FPS = 6;
+const MAX_SWIM_FPS = 18;
+const IDLE_FPS = 6;
+const TURN_FPS = 9;
+
 function rand(min: number, max: number) {
   return min + Math.random() * (max - min);
+}
+
+function clamp(n: number, lo: number, hi: number) {
+  return Math.min(hi, Math.max(lo, n));
+}
+
+/** Swim FPS proportional to horizontal speed; idle/turn use fixed calm rates. */
+function fpsForMotion(opts: {
+  action: LabActionId | null;
+  stance: LabStanceId;
+  horizontalSpeed: number;
+}): number {
+  if (opts.action != null) return TURN_FPS;
+  if (opts.stance === "idle") return IDLE_FPS;
+  const scaled = CRUISE_FPS * (opts.horizontalSpeed / CRUISE_SPEED);
+  return Math.round(clamp(scaled, MIN_SWIM_FPS, MAX_SWIM_FPS));
 }
 
 /**
@@ -49,6 +72,8 @@ export function useAquariumFish({ sprite, tankW, tankH, scale, enabled = true }:
   const [x, setX] = useState(() => Math.max(MARGIN, tankW / 2 - fishW / 2));
   const [y, setY] = useState(() => Math.max(MARGIN, tankH / 2 - fishH / 2));
   const [phase, setPhase] = useState<BrainPhase>("cruise");
+  /** Target horizontal speed (px/s) — swim anim FPS scales with this. */
+  const [horizontalSpeed, setHorizontalSpeed] = useState(CRUISE_SPEED);
 
   const xRef = useRef(x);
   const yRef = useRef(y);
@@ -58,6 +83,11 @@ export function useAquariumFish({ sprite, tankW, tankH, scale, enabled = true }:
   const pendingActionRef = useRef(pendingAction);
   const phaseRef = useRef(phase);
   const speedRef = useRef(CRUISE_SPEED);
+
+  const setSpeed = useCallback((pxPerSec: number) => {
+    speedRef.current = pxPerSec;
+    setHorizontalSpeed(pxPerSec);
+  }, []);
   const bobTRef = useRef(0);
   const baseYRef = useRef(y);
   const nextDecideAtRef = useRef(0);
@@ -116,8 +146,8 @@ export function useAquariumFish({ sprite, tankW, tankH, scale, enabled = true }:
     setAction(null);
     actionRef.current = null;
     setPhase("cruise");
-    speedRef.current = CRUISE_SPEED;
-  }, []);
+    setSpeed(CRUISE_SPEED);
+  }, [setSpeed]);
 
   const onNeutral = useCallback(
     (_clip: AnimationClip) => {
@@ -139,9 +169,11 @@ export function useAquariumFish({ sprite, tankW, tankH, scale, enabled = true }:
     [pendingAction, pendingStance, stance],
   );
 
+  const animFps = fpsForMotion({ action, stance, horizontalSpeed });
+
   const { localFrame, sheetFrame } = useSpriteAnimation({
     clip: activeClip,
-    fpsOverride: stance === "swim" && phase === "burst" ? 12 : stance === "idle" ? 8 : 10,
+    fpsOverride: animFps,
     playing: enabled,
     onComplete: finishAction,
     awaitNeutral,
@@ -198,23 +230,23 @@ export function useAquariumFish({ sprite, tankW, tankH, scale, enabled = true }:
         } else if (roll < 0.32) {
           requestStance("idle");
           setPhase("idle");
-          speedRef.current = IDLE_DRIFT;
+          setSpeed(IDLE_DRIFT);
           nextDecideAtRef.current = now + rand(1200, 2800);
         } else if (roll < 0.48) {
           requestStance("swim");
           setPhase("burst");
-          speedRef.current = BURST_SPEED;
+          setSpeed(BURST_SPEED);
           burstUntilRef.current = now + rand(700, 1400);
         } else {
           requestStance("swim");
           setPhase("cruise");
-          speedRef.current = CRUISE_SPEED;
+          setSpeed(CRUISE_SPEED);
         }
       }
 
       if (phaseRef.current === "burst" && now >= burstUntilRef.current && !busy) {
         setPhase("cruise");
-        speedRef.current = CRUISE_SPEED;
+        setSpeed(CRUISE_SPEED);
       }
 
       // Horizontal motion only while swimming (and not mid-turn).
@@ -262,7 +294,7 @@ export function useAquariumFish({ sprite, tankW, tankH, scale, enabled = true }:
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [enabled, tankW, tankH, fishW, fishH, requestTurn, requestStance]);
+  }, [enabled, tankW, tankH, fishW, fishH, requestTurn, requestStance, setSpeed]);
 
   return {
     x,
@@ -271,6 +303,8 @@ export function useAquariumFish({ sprite, tankW, tankH, scale, enabled = true }:
     stance,
     action,
     phase,
+    horizontalSpeed,
+    animFps,
     sheetFrame,
     localFrame,
     activeClip,
