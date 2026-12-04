@@ -4,15 +4,23 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
+    "generate-catalog": "python3 scripts/generate-sample-catalog.py",
+    "prestart": "npm run generate-catalog",
+    "preweb": "npm run generate-catalog",
+    "preandroid": "npm run generate-catalog",
+    "preios": "npm run generate-catalog",
+    "pretypecheck": "npm run generate-catalog",
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "generate-sheet": "python3 scripts/generate-sprite-sheet.py",
+    "generate-sheet": "python3 scripts/generate-sprite-sheet.py && npm run generate-catalog",
     "generate-ai-fish": "python3 scripts/generate-ai-fish-sheets.py",
-    "generate-ai-bass": "python3 scripts/generate-ai-bass-sheets.py"
+    "generate-ai-bass": "python3 scripts/generate-ai-bass-sheets.py",
+    "postgenerate-ai-fish": "npm run generate-catalog",
+    "postgenerate-ai-bass": "npm run generate-catalog"
   },
   "dependencies": {
     "expo": "^58.0.26",

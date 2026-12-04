@@ -9,12 +9,21 @@ import type {
   LabSampleId,
 } from "@/types/entities";
 
+import {
+  DEFAULT_GENERATED_SAMPLE_ID,
+  generatedFishSamples,
+  generatedSamplesById,
+} from "@/data/generated-sample-catalog";
+
 /**
  * Shared clip map for every sample × resolution sheet.
  * Layout: single row, 15 frames
  *   0–3   Idle  (4)
  *   4–9   Swim  (6)
  *   10–14 Turn  (5)  right → SE → front → SW → left
+ *
+ * Sample chips come from assets/<id>/ via generate-sample-catalog.py
+ * (Metro needs static require() — see generated-sample-catalog.ts).
  *
  * Facing left/right is a player-side scaleX flip (sheets authored facing right).
  */
@@ -29,87 +38,19 @@ export const LAB_RESOLUTIONS: LabResolution[] = [
 ];
 
 export const DEFAULT_RESOLUTION: LabResolutionId = "48x24";
-export const DEFAULT_SAMPLE: LabSampleId = "teal";
 
-function sprite(
-  id: string,
-  sheet: number,
-  frameWidth: number,
-  frameHeight: number,
-): FishSprite {
-  return {
-    id,
-    sheet,
-    frameWidth,
-    frameHeight,
-    frameCount: SHEET_FRAME_COUNT,
-  };
-}
+/** First discovered sample (catalog prefers teal when present). */
+export const DEFAULT_SAMPLE: LabSampleId =
+  DEFAULT_GENERATED_SAMPLE_ID || generatedFishSamples[0]?.id || "teal";
 
-const tealSprites: Record<LabResolutionId, FishSprite> = {
-  "32x16": sprite("teal-32x16", require("../../assets/teal/fish-32x16.png"), 32, 16),
-  "48x24": sprite("teal-48x24", require("../../assets/teal/fish-48x24.png"), 48, 24),
-  "64x32": sprite("teal-64x32", require("../../assets/teal/fish-64x32.png"), 64, 32),
-  "96x48": sprite("teal-96x48", require("../../assets/teal/fish-96x48.png"), 96, 48),
-};
+/** Dynamic list — whatever folders under assets/ have a full resolution sheet set. */
+export const fishSamples: FishSample[] = generatedFishSamples;
 
-const bassSprites: Record<LabResolutionId, FishSprite> = {
-  "32x16": sprite("bass-32x16", require("../../assets/bass/fish-32x16.png"), 32, 16),
-  "48x24": sprite("bass-48x24", require("../../assets/bass/fish-48x24.png"), 48, 24),
-  "64x32": sprite("bass-64x32", require("../../assets/bass/fish-64x32.png"), 64, 32),
-  "96x48": sprite("bass-96x48", require("../../assets/bass/fish-96x48.png"), 96, 48),
-};
+export const samplesById: Record<string, FishSample> = generatedSamplesById;
 
-const bassAiSprites: Record<LabResolutionId, FishSprite> = {
-  "32x16": sprite("bass-ai-32x16", require("../../assets/bass-ai/fish-32x16.png"), 32, 16),
-  "48x24": sprite("bass-ai-48x24", require("../../assets/bass-ai/fish-48x24.png"), 48, 24),
-  "64x32": sprite("bass-ai-64x32", require("../../assets/bass-ai/fish-64x32.png"), 64, 32),
-  "96x48": sprite("bass-ai-96x48", require("../../assets/bass-ai/fish-96x48.png"), 96, 48),
-};
-
-const troutAiSprites: Record<LabResolutionId, FishSprite> = {
-  "32x16": sprite("trout-ai-32x16", require("../../assets/trout-ai/fish-32x16.png"), 32, 16),
-  "48x24": sprite("trout-ai-48x24", require("../../assets/trout-ai/fish-48x24.png"), 48, 24),
-  "64x32": sprite("trout-ai-64x32", require("../../assets/trout-ai/fish-64x32.png"), 64, 32),
-  "96x48": sprite("trout-ai-96x48", require("../../assets/trout-ai/fish-96x48.png"), 96, 48),
-};
-
-export const fishSamples: FishSample[] = [
-  {
-    id: "teal",
-    name: "Teal (placeholder)",
-    description: "Original fictional fish — simple teal body",
-    sprites: tealSprites,
-  },
-  {
-    id: "bass",
-    name: "Largemouth bass",
-    description: "大嘴黑鱸 — mottling, big jaw, dual dorsal",
-    sprites: bassSprites,
-  },
-  {
-    id: "bass-ai",
-    name: "Bass AI (Grok)",
-    description: "大嘴黑鱸 — grok-imagine-image-2.0 pixel art sheets",
-    sprites: bassAiSprites,
-  },
-  {
-    id: "trout-ai",
-    name: "Trout AI (Grok)",
-    description: "Rainbow trout — grok-imagine-image-2.0 pixel art sheets",
-    sprites: troutAiSprites,
-  },
-];
-
-export const samplesById: Record<LabSampleId, FishSample> = {
-  teal: fishSamples[0],
-  bass: fishSamples[1],
-  "bass-ai": fishSamples[2],
-  "trout-ai": fishSamples[3],
-};
-
-/** @deprecated Prefer samplesById + resolution; kept for older imports. */
-export const fictionalFishSprite = tealSprites["48x24"];
+/** @deprecated Prefer getSprite; kept for older imports. */
+export const fictionalFishSprite: FishSprite | undefined =
+  samplesById.teal?.sprites["48x24"];
 
 export const idleClip: AnimationClip = {
   id: "idle",
@@ -183,7 +124,13 @@ export const LAB_FPS_OPTIONS = [6, 8, 10, 12] as const;
 export const LAB_SCALE_OPTIONS = [4, 6, 8, 12] as const;
 
 export function getSprite(sampleId: LabSampleId, resolutionId: LabResolutionId): FishSprite {
-  return samplesById[sampleId].sprites[resolutionId];
+  const sample = samplesById[sampleId];
+  if (!sample) {
+    throw new Error(
+      `Unknown sample "${sampleId}". Drop sheets in assets/<id>/ then run npm run generate-catalog.`,
+    );
+  }
+  return sample.sprites[resolutionId];
 }
 
 /** Resolve a playback selection into concrete clips (non-final clips force loop=false). */
