@@ -2,15 +2,18 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
   fishSamples,
-  IDLE_VARIANTS,
+  IDLE_TAGS,
   LAB_ACTIONS,
   LAB_FPS_OPTIONS,
+  LAB_LOOP_MODES,
   LAB_RESOLUTIONS,
   LAB_SCALE_OPTIONS,
+  LAB_SPEED_OPTIONS,
   LAB_STANCES,
-  SWIM_VARIANTS,
-  TURN_VARIANTS,
+  SWIM_TAGS,
+  TURN_TAGS,
 } from '@/data/fish-sheet';
+import type { LoopMode } from '@/types/aseprite';
 import type {
   IdleVariantId,
   LabActionId,
@@ -29,24 +32,29 @@ type Props = {
   onResolutionChange: (id: LabResolutionId) => void;
   stance: LabStanceId;
   onStanceChange: (id: LabStanceId) => void;
-  idleVariant: IdleVariantId;
-  onIdleVariantChange: (id: IdleVariantId) => void;
-  swimVariant: SwimVariantId;
-  onSwimVariantChange: (id: SwimVariantId) => void;
-  turnVariant: TurnVariantId;
-  onTurnVariantChange: (id: TurnVariantId) => void;
+  idleTag: IdleVariantId;
+  onIdleTagChange: (id: IdleVariantId) => void;
+  swimTag: SwimVariantId;
+  onSwimTagChange: (id: SwimVariantId) => void;
+  turnTag: TurnVariantId;
+  onTurnTagChange: (id: TurnVariantId) => void;
   action: LabActionId | null;
   onActionPress: (id: LabActionId) => void;
   actionLocked: boolean;
   facing: LabFacing;
   onFacingChange: (facing: LabFacing) => void;
-  fps: number;
-  onFpsChange: (fps: number) => void;
+  fps: number | null;
+  onFpsChange: (fps: number | null) => void;
+  speed: number;
+  onSpeedChange: (speed: number) => void;
+  loopMode: LoopMode;
+  onLoopModeChange: (mode: LoopMode) => void;
   scale: number;
   onScaleChange: (scale: number) => void;
   playing: boolean;
   onPlayPause: () => void;
   onRestart: () => void;
+  onSeek: (localFrame: number) => void;
   frameLabel: string;
 };
 
@@ -107,12 +115,12 @@ export function LabControls({
   onResolutionChange,
   stance,
   onStanceChange,
-  idleVariant,
-  onIdleVariantChange,
-  swimVariant,
-  onSwimVariantChange,
-  turnVariant,
-  onTurnVariantChange,
+  idleTag,
+  onIdleTagChange,
+  swimTag,
+  onSwimTagChange,
+  turnTag,
+  onTurnTagChange,
   action,
   onActionPress,
   actionLocked,
@@ -120,11 +128,16 @@ export function LabControls({
   onFacingChange,
   fps,
   onFpsChange,
+  speed,
+  onSpeedChange,
+  loopMode,
+  onLoopModeChange,
   scale,
   onScaleChange,
   playing,
   onPlayPause,
   onRestart,
+  onSeek,
   frameLabel,
 }: Props) {
   return (
@@ -179,28 +192,28 @@ export function LabControls({
 
       {stance === 'idle' ? (
         <>
-          <Text style={styles.section}>Idle pose 變體</Text>
+          <Text style={styles.section}>Idle tag</Text>
           <View style={styles.row}>
-            {IDLE_VARIANTS.map((v) => (
+            {IDLE_TAGS.map((v) => (
               <Chip
                 key={v.id}
                 label={`${v.name} · ${v.label}`}
-                selected={idleVariant === v.id}
-                onPress={() => onIdleVariantChange(v.id as IdleVariantId)}
+                selected={idleTag === v.id}
+                onPress={() => onIdleTagChange(v.id as IdleVariantId)}
               />
             ))}
           </View>
         </>
       ) : (
         <>
-          <Text style={styles.section}>Swim pose 變體</Text>
+          <Text style={styles.section}>Swim tag</Text>
           <View style={styles.row}>
-            {SWIM_VARIANTS.map((v) => (
+            {SWIM_TAGS.map((v) => (
               <Chip
                 key={v.id}
                 label={`${v.name} · ${v.label}`}
-                selected={swimVariant === v.id}
-                onPress={() => onSwimVariantChange(v.id as SwimVariantId)}
+                selected={swimTag === v.id}
+                onPress={() => onSwimTagChange(v.id as SwimVariantId)}
               />
             ))}
           </View>
@@ -220,23 +233,38 @@ export function LabControls({
         ))}
       </View>
 
-      <Text style={styles.section}>Turn pose 變體</Text>
+      <Text style={styles.section}>Turn tag</Text>
       <View style={styles.row}>
-        {TURN_VARIANTS.map((v) => (
+        {TURN_TAGS.map((v) => (
           <Chip
             key={v.id}
             label={`${v.name} · ${v.label}`}
-            selected={turnVariant === v.id}
+            selected={turnTag === v.id}
             disabled={actionLocked}
-            onPress={() => onTurnVariantChange(v.id as TurnVariantId)}
+            onPress={() => onTurnTagChange(v.id as TurnVariantId)}
           />
         ))}
       </View>
 
-      <Text style={styles.section}>FPS</Text>
+      <Text style={styles.section}>FPS (override JSON duration)</Text>
       <View style={styles.row}>
+        <Chip label="JSON" selected={fps == null} onPress={() => onFpsChange(null)} />
         {LAB_FPS_OPTIONS.map((v) => (
           <Chip key={v} label={`${v}`} selected={fps === v} onPress={() => onFpsChange(v)} />
+        ))}
+      </View>
+
+      <Text style={styles.section}>Speed</Text>
+      <View style={styles.row}>
+        {LAB_SPEED_OPTIONS.map((v) => (
+          <Chip key={v} label={`${v}×`} selected={speed === v} onPress={() => onSpeedChange(v)} />
+        ))}
+      </View>
+
+      <Text style={styles.section}>Loop (stance)</Text>
+      <View style={styles.row}>
+        {LAB_LOOP_MODES.map((m) => (
+          <Chip key={m} label={m} selected={loopMode === m} onPress={() => onLoopModeChange(m)} />
         ))}
       </View>
 
@@ -244,6 +272,13 @@ export function LabControls({
       <View style={styles.row}>
         {LAB_SCALE_OPTIONS.map((v) => (
           <Chip key={v} label={`${v}×`} selected={scale === v} onPress={() => onScaleChange(v)} />
+        ))}
+      </View>
+
+      <Text style={styles.section}>Seek</Text>
+      <View style={styles.row}>
+        {[0, 1, 2, 3].map((lf) => (
+          <Chip key={lf} label={`f${lf}`} selected={false} onPress={() => onSeek(lf)} />
         ))}
       </View>
 

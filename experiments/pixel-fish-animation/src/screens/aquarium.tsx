@@ -2,8 +2,8 @@ import { useCallback, useState } from 'react';
 import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AsepritePlayer } from '@/components/aseprite-player';
 import { ModeTabs } from '@/components/mode-tabs';
-import { SpritePlayer } from '@/components/sprite-player';
 import { DEFAULT_RESOLUTION, fishSamples, LAB_RESOLUTIONS, samplesById } from '@/data/fish-sheet';
 import { useAquariumFish } from '@/hooks/use-aquarium-fish';
 import type { LabResolutionId, LabSampleId } from '@/types/entities';
@@ -42,10 +42,6 @@ function sampleLabel(id: LabSampleId): string {
   }
 }
 
-/**
- * Free / Aquarium mode — autonomous fish in a simple 2D tank.
- * No manual stance/action controls; uses Idle/Swim/Turn + neutral handoffs.
- */
 export function AquariumScreen() {
   const [sample, setSample] = useState<LabSampleId>('bass-ai');
   const [resolution, setResolution] = useState<LabResolutionId>(DEFAULT_RESOLUTION);
@@ -53,7 +49,6 @@ export function AquariumScreen() {
   const [tankH, setTankH] = useState(280);
 
   const sampleMeta = samplesById[sample];
-  // Slightly smaller default so the fish has room to cruise.
   const scale = resolution === '96x48' ? 3 : resolution === '64x32' ? 4 : 6;
 
   const fish = useAquariumFish({
@@ -78,7 +73,7 @@ export function AquariumScreen() {
       <View style={styles.header}>
         <ModeTabs />
         <Text style={styles.brand}>Aquarium</Text>
-        <Text style={styles.sub}>Free mode · autonomous swim · nearest-neighbor</Text>
+        <Text style={styles.sub}>Free mode · Aseprite tags · autonomous</Text>
       </View>
 
       <View style={styles.tankWrap}>
@@ -93,20 +88,27 @@ export function AquariumScreen() {
               },
             ]}
           >
-            <SpritePlayer
-              // Remount only on sample/resolution — action sheet swaps stay mounted.
+            <AsepritePlayer
               key={`${sample}-${resolution}`}
-              sheets={samplesById[sample].sheets[resolution]}
-              action={fish.activeClip.action}
-              sheetFrame={fish.sheetFrame}
+              source={fish.atlas.source}
+              sheet={fish.atlas.sheet}
+              tag={fish.activeTag}
+              playing
+              loopMode={fish.action != null ? 'once' : 'loop'}
+              fpsOverride={fish.animFps}
               scale={scale}
               facing={fish.facing}
+              awaitNeutral={fish.awaitNeutral}
+              neutralLocalFrame={fish.neutralLocalFrame}
+              onNeutral={fish.onNeutral}
+              onComplete={fish.onComplete}
+              onFrame={(lf) => fish.setLocalFrame(lf)}
             />
           </View>
         </View>
         <Text style={styles.hint}>
-          {sampleMeta.name} · {fish.activeClip.name}
-          {fish.action ? ' (action)' : ` · ${fish.phase}`} · {fish.activeClip.action}-sheet ·{' '}
+          {sampleMeta.name} · {fish.tagDef.name}
+          {fish.action ? ' (action)' : ` · ${fish.phase}`} · tag {fish.activeTag} ·{' '}
           {Math.round(fish.horizontalSpeed)} px/s · {fish.animFps} fps · face {fish.facing}
         </Text>
       </View>
@@ -135,8 +137,8 @@ export function AquariumScreen() {
           ))}
         </View>
         <Text style={styles.note}>
-          No manual controls — cruises (swim1/2), bursts (swim2), idles (random idle1/2/3), and
-          turns (random turn1/2) at walls or on its own. Samples: Bass AI · Trout AI · Shark AI.
+          Uses Aseprite tags: cruise→swim1, burst→swim2, random idle1–3 & turn1–2. Same single atlas
+          — no sheet-swap flash.
         </Text>
       </View>
     </SafeAreaView>

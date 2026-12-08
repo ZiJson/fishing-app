@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
-  getActionClip,
-  getActionSheet,
-  getStanceClip,
-  pickRandomIdleVariant,
-  pickRandomSwimVariant,
-  pickRandomTurnVariant,
+  actionTag,
+  getAtlas,
+  getTagDef,
+  pickRandomIdleTag,
+  pickRandomSwimTag,
+  pickRandomTurnTag,
+  SHARED_NEUTRAL_LOCAL_FRAME,
+  stanceTag,
 } from '@/data/fish-sheet';
-import { useSpriteAnimation } from '@/hooks/use-sprite-animation';
 import type {
-  ActionSheet,
-  AnimationClip,
   IdleVariantId,
   LabActionId,
   LabFacing,
   LabResolutionId,
   LabSampleId,
   LabStanceId,
+  PoseTagId,
   SwimVariantId,
   TurnVariantId,
 } from '@/types/entities';
@@ -25,24 +25,20 @@ import type {
 type Options = {
   sampleId: LabSampleId;
   resolutionId: LabResolutionId;
-  /** Tank inner width/height in px (stage size). */
   tankW: number;
   tankH: number;
-  /** Display scale for the fish sprite. */
   scale: number;
   enabled?: boolean;
 };
 
 type BrainPhase = 'cruise' | 'burst' | 'idle' | 'turning';
 
-const CRUISE_SPEED = 38; // px/s
+const CRUISE_SPEED = 38;
 const BURST_SPEED = 95;
 const IDLE_DRIFT = 6;
 const MARGIN = 12;
 const BOB_AMP = 5;
 const BOB_HZ = 0.35;
-
-/** Cruise swim FPS baseline; swim FPS scales with horizontal speed / CRUISE_SPEED. */
 const CRUISE_FPS = 10;
 const MIN_SWIM_FPS = 6;
 const MAX_SWIM_FPS = 18;
@@ -57,7 +53,6 @@ function clamp(n: number, lo: number, hi: number) {
   return Math.min(hi, Math.max(lo, n));
 }
 
-/** Swim FPS proportional to horizontal speed; idle/turn use fixed calm rates. */
 function fpsForMotion(opts: {
   action: LabActionId | null;
   stance: LabStanceId;
@@ -70,10 +65,8 @@ function fpsForMotion(opts: {
 }
 
 /**
- * Fully autonomous aquarium fish: swim / idle / turn with neutral handoffs,
- * boundary + random turns, occasional speed bursts, gentle vertical bob.
- * Picks random pose variants for idle / swim / turn (not locked to variant 0).
- * Cruise prefers swim1; burst prefers swim2.
+ * Autonomous aquarium brain using Aseprite tags (idle1/2/3, swim1/2, turn1/2).
+ * Frame playback is owned by AsepritePlayer; this hook returns tag + motion state.
  */
 export function useAquariumFish({
   sampleId,
@@ -83,28 +76,27 @@ export function useAquariumFish({
   scale,
   enabled = true,
 }: Options) {
+  const atlas = getAtlas(sampleId, resolutionId);
+  const fishW = atlas.frameWidth * scale;
+  const fishH = atlas.frameHeight * scale;
+
   const [stance, setStance] = useState<LabStanceId>('swim');
-  const [idleVariant, setIdleVariant] = useState<IdleVariantId>(() => pickRandomIdleVariant());
-  const [swimVariant, setSwimVariant] = useState<SwimVariantId>('swim1');
-  const [turnVariant, setTurnVariant] = useState<TurnVariantId>(() => pickRandomTurnVariant());
+  const [idleTag, setIdleTag] = useState<IdleVariantId>(() => pickRandomIdleTag());
+  const [swimTag, setSwimTag] = useState<SwimVariantId>('swim1');
+  const [turnTag, setTurnTag] = useState<TurnVariantId>(() => pickRandomTurnTag());
   const [pendingStance, setPendingStance] = useState<LabStanceId | null>(null);
   const [pendingAction, setPendingAction] = useState<LabActionId | null>(null);
   const [action, setAction] = useState<LabActionId | null>(null);
   const [facing, setFacing] = useState<LabFacing>('right');
   const [phase, setPhase] = useState<BrainPhase>('cruise');
-  /** Target horizontal speed (px/s) — swim anim FPS scales with this. */
   const [horizontalSpeed, setHorizontalSpeed] = useState(CRUISE_SPEED);
+  const [localFrame, setLocalFrame] = useState(0);
 
-  const activeClip = useMemo(
-    () =>
-      action != null
-        ? getActionClip(action, turnVariant)
-        : getStanceClip(stance, idleVariant, swimVariant),
-    [action, stance, idleVariant, swimVariant, turnVariant]
+  const activeTag: PoseTagId = useMemo(
+    () => (action != null ? actionTag(action, turnTag) : stanceTag(stance, idleTag, swimTag)),
+    [action, stance, idleTag, swimTag, turnTag]
   );
-  const sprite: ActionSheet = getActionSheet(sampleId, resolutionId, activeClip.action);
-  const fishW = sprite.frameWidth * scale;
-  const fishH = sprite.frameHeight * scale;
+  const tagDef = getTagDef(activeTag);
 
   const [x, setX] = useState(() => Math.max(MARGIN, tankW / 2 - fishW / 2));
   const [y, setY] = useState(() => Math.max(MARGIN, tankH / 2 - fishH / 2));
@@ -117,15 +109,15 @@ export function useAquariumFish({
   const pendingActionRef = useRef(pendingAction);
   const phaseRef = useRef(phase);
   const speedRef = useRef(CRUISE_SPEED);
+  const bobTRef = useRef(0);
+  const baseYRef = useRef(y);
+  const nextDecideAtRef = useRef(0);
+  const burstUntilRef = useRef(0);
 
   const setSpeed = useCallback((pxPerSec: number) => {
     speedRef.current = pxPerSec;
     setHorizontalSpeed(pxPerSec);
   }, []);
-  const bobTRef = useRef(0);
-  const baseYRef = useRef(y);
-  const nextDecideAtRef = useRef(0);
-  const burstUntilRef = useRef(0);
 
   useEffect(() => {
     xRef.current = x;
@@ -143,7 +135,7 @@ export function useAquariumFish({
 
   const requestTurn = useCallback(() => {
     if (actionRef.current != null || pendingActionRef.current != null) return;
-    setTurnVariant(pickRandomTurnVariant());
+    setTurnTag(pickRandomTurnTag());
     setPendingAction('turn');
     setPhase('turning');
   }, []);
@@ -160,9 +152,10 @@ export function useAquariumFish({
     setPendingStance(id);
   }, []);
 
-  const finishAction = useCallback(
-    (finished: AnimationClip) => {
-      if (finished.flipFacingOnComplete) {
+  const onComplete = useCallback(
+    (finishedTag: string) => {
+      const def = getTagDef(finishedTag as PoseTagId);
+      if (def.flipFacingOnComplete) {
         setFacing((f) => {
           const next = f === 'right' ? 'left' : 'right';
           facingRef.current = next;
@@ -171,8 +164,8 @@ export function useAquariumFish({
       }
       setPendingStance((queued) => {
         const next = queued ?? 'swim';
-        if (next === 'idle') setIdleVariant(pickRandomIdleVariant());
-        if (next === 'swim') setSwimVariant('swim1');
+        if (next === 'idle') setIdleTag(pickRandomIdleTag());
+        if (next === 'swim') setSwimTag('swim1');
         setStance(next);
         stanceRef.current = next;
         return null;
@@ -188,7 +181,7 @@ export function useAquariumFish({
   );
 
   const onNeutral = useCallback(
-    (_clip: AnimationClip) => {
+    (_tag: string) => {
       if (pendingAction != null) {
         const next = pendingAction;
         setPendingAction(null);
@@ -200,9 +193,9 @@ export function useAquariumFish({
       if (pendingStance != null && pendingStance !== stance) {
         const next = pendingStance;
         setPendingStance(null);
-        if (next === 'idle') setIdleVariant(pickRandomIdleVariant());
+        if (next === 'idle') setIdleTag(pickRandomIdleTag());
         if (next === 'swim' && phaseRef.current !== 'burst') {
-          setSwimVariant(Math.random() < 0.35 ? pickRandomSwimVariant() : 'swim1');
+          setSwimTag(Math.random() < 0.35 ? pickRandomSwimTag() : 'swim1');
         }
         setStance(next);
         stanceRef.current = next;
@@ -213,16 +206,6 @@ export function useAquariumFish({
 
   const animFps = fpsForMotion({ action, stance, horizontalSpeed });
 
-  const { localFrame, sheetFrame } = useSpriteAnimation({
-    clip: activeClip,
-    fpsOverride: animFps,
-    playing: enabled,
-    onComplete: finishAction,
-    awaitNeutral,
-    onNeutral,
-  });
-
-  // Keep fish inside tank when stage/size changes.
   useEffect(() => {
     const maxX = Math.max(MARGIN, tankW - fishW - MARGIN);
     const maxY = Math.max(MARGIN, tankH - fishH - MARGIN);
@@ -235,7 +218,6 @@ export function useAquariumFish({
     });
   }, [tankW, tankH, fishW, fishH]);
 
-  // Autonomous brain + motion loop.
   useEffect(() => {
     if (!enabled || tankW < 40 || tankH < 40) return;
 
@@ -269,19 +251,19 @@ export function useAquariumFish({
         if (roll < 0.18) {
           requestTurn();
         } else if (roll < 0.32) {
-          setIdleVariant(pickRandomIdleVariant());
+          setIdleTag(pickRandomIdleTag());
           requestStance('idle');
           setPhase('idle');
           setSpeed(IDLE_DRIFT);
           nextDecideAtRef.current = now + rand(1200, 2800);
         } else if (roll < 0.48) {
-          setSwimVariant('swim2'); // burst uses deep-wag variant
+          setSwimTag('swim2');
           requestStance('swim');
           setPhase('burst');
           setSpeed(BURST_SPEED);
           burstUntilRef.current = now + rand(700, 1400);
         } else {
-          setSwimVariant(Math.random() < 0.25 ? 'swim2' : 'swim1');
+          setSwimTag(Math.random() < 0.25 ? 'swim2' : 'swim1');
           requestStance('swim');
           setPhase('cruise');
           setSpeed(CRUISE_SPEED);
@@ -290,7 +272,7 @@ export function useAquariumFish({
 
       if (phaseRef.current === 'burst' && now >= burstUntilRef.current && !busy) {
         setPhase('cruise');
-        setSwimVariant('swim1');
+        setSwimTag('swim1');
         setSpeed(CRUISE_SPEED);
       }
 
@@ -346,14 +328,19 @@ export function useAquariumFish({
     phase,
     horizontalSpeed,
     animFps,
-    sheetFrame,
     localFrame,
-    activeClip,
-    sprite,
+    setLocalFrame,
+    activeTag,
+    tagDef,
+    atlas,
     fishW,
     fishH,
-    idleVariant,
-    swimVariant,
-    turnVariant,
+    awaitNeutral,
+    neutralLocalFrame: SHARED_NEUTRAL_LOCAL_FRAME,
+    onComplete,
+    onNeutral,
+    idleTag,
+    swimTag,
+    turnTag,
   };
 }
