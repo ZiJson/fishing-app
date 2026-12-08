@@ -30,6 +30,8 @@ import type {
  *
  * Local frame 0 of every tag = shared neutral rest for handoffs.
  * Read tags in fish.json → meta.frameTags (no code dig required).
+ * Written by generate-ai-fish-sheets.py (or optional pack-aseprite from AI raw).
+ * Per-action *-sheet.png are not used at runtime and are not kept in assets.
  */
 
 export const SHARED_NEUTRAL_LOCAL_FRAME = 0;

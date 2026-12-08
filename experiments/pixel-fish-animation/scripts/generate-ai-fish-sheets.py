@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Generate per-action AI pixel-art fish sheets via xAI grok-imagine-image-2.0.
+"""Generate AI pixel-art fish as Aseprite atlas via xAI grok-imagine-image-2.0.
 
-Layout under assets/<sample-id>/<W>x<H>/:
-  idle-sheet.png  — packed idle pose variants (idle1/idle2/idle3)
-  swim-sheet.png  — packed swim pose variants (swim1/swim2)
-  turn-sheet.png  — packed turn pose variants (turn1/turn2)
+Primary output under assets/<sample-id>/<W>x<H>/:
+  fish.png   — single horizontal atlas
+  fish.json  — Aseprite hash export with meta.frameTags
 
-Every action has ≥2 pose sub-variants as contiguous frame ranges.
-Neutral contract: every clip/variant local frame 0 is the shared rest pose
-(same body as idle1 frame 0). Swim first+last and turn first match that rest;
-turn last is left-facing exit rest.
+Tags (left→right): idle1 idle2 idle3 swim1 swim2 turn1 turn2
+Local frame 0 of every tag = shared neutral rest for handoffs.
+
+Raw intermediates stay in scripts/_ai_<sample-id>_raw/ (gitignored).
+Does NOT write idle/swim/turn-sheet.png.
 
 Requires: XAI_API_KEY, pillow. Never prints the API key.
 
@@ -40,24 +40,23 @@ MODEL = "grok-imagine-image-2.0"
 
 RESOLUTIONS = [(32, 16), (48, 24), (64, 32), (96, 48)]
 
-# --- Pose variant packing (document in generation-meta + TS) ---
-IDLE_VARIANTS = [
-    {"id": "idle1", "frames": 4, "mouth": "closed", "label": "closed fins"},
-    {"id": "idle2", "frames": 6, "mouth": "open-close", "label": "mouth open-close"},
-    {"id": "idle3", "frames": 4, "mouth": "closed", "label": "fin flick closed"},
+# --- Pose tags (must match fish.json meta.frameTags / TS catalog) ---
+ATLAS_TAGS: list[dict] = [
+    {"id": "idle1", "frames": 4, "mouth": "closed", "label": "closed fins", "duration": 125},
+    {"id": "idle2", "frames": 6, "mouth": "open-close", "label": "mouth open-close", "duration": 125},
+    {"id": "idle3", "frames": 4, "mouth": "closed", "label": "fin flick closed", "duration": 125},
+    {"id": "swim1", "frames": 6, "label": "cruise S-curve", "duration": 100},
+    {"id": "swim2", "frames": 6, "label": "deep / aggressive wag", "duration": 83},
+    {"id": "turn1", "frames": 5, "label": "standard SE→front→SW", "duration": 120},
+    {"id": "turn2", "frames": 5, "label": "banked / tight roll", "duration": 110},
 ]
-SWIM_VARIANTS = [
-    {"id": "swim1", "frames": 6, "label": "cruise S-curve"},
-    {"id": "swim2", "frames": 6, "label": "deep / aggressive wag"},
-]
-TURN_VARIANTS = [
-    {"id": "turn1", "frames": 5, "label": "standard SE→front→SW"},
-    {"id": "turn2", "frames": 5, "label": "banked / tight roll"},
-]
-
-IDLE_SHEET_FRAMES = sum(v["frames"] for v in IDLE_VARIANTS)  # 14
-SWIM_SHEET_FRAMES = sum(v["frames"] for v in SWIM_VARIANTS)  # 12
-TURN_SHEET_FRAMES = sum(v["frames"] for v in TURN_VARIANTS)  # 10
+IDLE_VARIANTS = [t for t in ATLAS_TAGS if t["id"].startswith("idle")]
+SWIM_VARIANTS = [t for t in ATLAS_TAGS if t["id"].startswith("swim")]
+TURN_VARIANTS = [t for t in ATLAS_TAGS if t["id"].startswith("turn")]
+ATLAS_FRAME_COUNT = sum(t["frames"] for t in ATLAS_TAGS)  # 36
+IDLE_SHEET_FRAMES = sum(v["frames"] for v in IDLE_VARIANTS)
+SWIM_SHEET_FRAMES = sum(v["frames"] for v in SWIM_VARIANTS)
+TURN_SHEET_FRAMES = sum(v["frames"] for v in TURN_VARIANTS)
 
 CHROMA = (255, 0, 255)
 CHROMA_TOL = 85
@@ -278,19 +277,99 @@ def neutral_desc(fish: str) -> str:
 
 
 def find_reference(sample_id: str) -> Image.Image | None:
-    """Prefer prior raw base; else first frame of idle sheet."""
+    """Prefer prior raw base; else first frame of existing fish.png atlas."""
     raw = ROOT / "scripts" / f"_ai_{sample_id}_raw"
     for name in ("base.png", "idle1_0.png", "idle0.png", "neutral.png"):
         p = raw / name
         if p.is_file():
             print(f"  reference: {p.relative_to(ROOT)}")
             return Image.open(p).convert("RGBA")
-    idle = ROOT / "assets" / sample_id / "96x48" / "idle-sheet.png"
-    if idle.is_file():
-        print(f"  reference: {idle.relative_to(ROOT)} (frame 0)")
-        im = Image.open(idle).convert("RGBA")
+    atlas = ROOT / "assets" / sample_id / "96x48" / "fish.png"
+    if atlas.is_file():
+        print(f"  reference: {atlas.relative_to(ROOT)} (frame 0)")
+        im = Image.open(atlas).convert("RGBA")
         return im.crop((0, 0, 96, 48)).resize((1408, 704), Image.Resampling.NEAREST)
     return None
+
+
+def write_aseprite_atlas(
+    out_dir: Path,
+    fitted_by_tag_frame: list[tuple[str, int, Image.Image, int]],
+    *,
+    fw: int,
+    fh: int,
+    sample_id: str,
+    species_name: str,
+) -> None:
+    """Write fish.png + fish.json from ordered (tag, local_i, rgba, duration_ms)."""
+    total = len(fitted_by_tag_frame)
+    atlas = Image.new("RGBA", (fw * total, fh), (0, 0, 0, 0))
+    frames: dict[str, dict] = {}
+    tags_meta: list[dict] = []
+    frame_keys: list[str] = []
+    cursor = 0
+    # Group for frameTags
+    tag_spans: dict[str, list[int]] = {}
+    for tag, local_i, img, duration in fitted_by_tag_frame:
+        key = f"{tag}_{local_i}"
+        x = cursor * fw
+        atlas.alpha_composite(img, (x, 0))
+        frames[key] = {
+            "frame": {"x": x, "y": 0, "w": fw, "h": fh},
+            "rotated": False,
+            "trimmed": False,
+            "spriteSourceSize": {"x": 0, "y": 0, "w": fw, "h": fh},
+            "sourceSize": {"w": fw, "h": fh},
+            "duration": duration,
+        }
+        frame_keys.append(key)
+        tag_spans.setdefault(tag, []).append(cursor)
+        cursor += 1
+
+    for tag in [t["id"] for t in ATLAS_TAGS]:
+        idxs = tag_spans[tag]
+        note = next(t.get("label", tag) for t in ATLAS_TAGS if t["id"] == tag)
+        tags_meta.append(
+            {
+                "name": tag,
+                "from": idxs[0],
+                "to": idxs[-1],
+                "direction": "forward",
+                "data": note,
+            }
+        )
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    png_path = out_dir / "fish.png"
+    json_path = out_dir / "fish.json"
+    atlas.save(png_path, format="PNG", optimize=True)
+    meta = {
+        "app": "Pixel Fish Animation Lab AI generator",
+        "version": "1.0",
+        "image": "fish.png",
+        "format": "RGBA8888",
+        "size": {"w": fw * total, "h": fh},
+        "scale": "1",
+        "frameTags": tags_meta,
+        "frameKeys": frame_keys,
+        "layers": [{"name": "fish", "opacity": 255, "blendMode": "normal"}],
+        "sliceNotes": (
+            "One horizontal atlas. Tag local frame 0 = shared neutral rest. "
+            "Tags: idle1/2/3, swim1/2, turn1/2. Open fish.json → meta.frameTags."
+        ),
+        "sampleId": sample_id,
+        "species": species_name,
+        "resolution": f"{fw}x{fh}",
+        "frameWidth": fw,
+        "frameHeight": fh,
+        "frameCount": total,
+        "model": MODEL,
+    }
+    with open(json_path, "w", encoding="utf-8") as fh:
+        json.dump({"frames": frames, "meta": meta}, fh, indent=2)
+        fh.write("\n")
+    print(f"  wrote {png_path.relative_to(ROOT)} ({atlas.width}x{atlas.height})")
+    print(f"  wrote {json_path.relative_to(ROOT)} tags={[t['name'] for t in tags_meta]}")
 
 
 def pose_jobs(fish: str) -> list[tuple[str, str]]:
@@ -616,17 +695,11 @@ def run_generation(
     jobs = pose_jobs(species_name)
 
     print(f"species={species_name!r} sample_id={sample_id!r} frames={len(jobs)}")
+    print(f"atlas frames={ATLAS_FRAME_COUNT} → fish.png + fish.json")
     print(
-        f"idle-sheet={IDLE_SHEET_FRAMES} swim-sheet={SWIM_SHEET_FRAMES} "
-        f"turn-sheet={TURN_SHEET_FRAMES}"
-    )
-    print(
-        "variants: idle="
-        + ",".join(v["id"] for v in IDLE_VARIANTS)
-        + " swim="
-        + ",".join(v["id"] for v in SWIM_VARIANTS)
-        + " turn="
-        + ",".join(v["id"] for v in TURN_VARIANTS)
+        "tags: "
+        + ",".join(t["id"] for t in ATLAS_TAGS)
+        + f" (idle={IDLE_SHEET_FRAMES} swim={SWIM_SHEET_FRAMES} turn={TURN_SHEET_FRAMES})"
     )
 
     if dry_run:
@@ -676,18 +749,22 @@ def run_generation(
         print(f"ERROR: missing raw frames: {missing}", file=sys.stderr)
         sys.exit(1)
 
-    idle_names = [n for n, _ in jobs if n.startswith("idle")]
-    swim_names = [n for n, _ in jobs if n.startswith("swim")]
-    turn_names = [n for n, _ in jobs if n.startswith("turn")]
-    assert len(idle_names) == IDLE_SHEET_FRAMES, len(idle_names)
-    assert len(swim_names) == SWIM_SHEET_FRAMES, len(swim_names)
-    assert len(turn_names) == TURN_SHEET_FRAMES, len(turn_names)
+    # Same pose order as pose_jobs / ATLAS_TAGS (idle* then swim* then turn*).
+    ordered_names = [n for n, _ in jobs]
+    assert len(ordered_names) == ATLAS_FRAME_COUNT, len(ordered_names)
+
+    # Build (tag, local_i, duration) list aligned with ordered_names.
+    tag_frame_meta: list[tuple[str, int, int]] = []
+    for tag in ATLAS_TAGS:
+        for i in range(tag["frames"]):
+            tag_frame_meta.append((tag["id"], i, tag["duration"]))
+    assert len(tag_frame_meta) == len(ordered_names)
 
     meta = {
         "model": MODEL,
         "species": species_name,
         "sampleId": sample_id,
-        "layout": "per-action sheets with ≥2 pose variants each",
+        "layout": "Aseprite atlas fish.png + fish.json (meta.frameTags)",
         "neutral": {
             "sharedLocalFrame": 0,
             "notes": (
@@ -695,21 +772,39 @@ def run_generation(
                 "swim* last returns to rest; turn* last = left-facing exit rest"
             ),
         },
-        "idle": variant_meta_block(IDLE_VARIANTS, "idle-sheet.png"),
-        "swim": variant_meta_block(SWIM_VARIANTS, "swim-sheet.png"),
-        "turn": variant_meta_block(TURN_VARIANTS, "turn-sheet.png"),
+        "tags": [
+            {
+                "id": t["id"],
+                "frameCount": t["frames"],
+                "duration": t["duration"],
+                "label": t.get("label", t["id"]),
+                **({"mouth": t["mouth"]} if "mouth" in t else {}),
+            }
+            for t in ATLAS_TAGS
+        ],
         "resolutions": [f"{w}x{h}" for w, h in RESOLUTIONS],
     }
 
-    print("== Assemble per-action sheets ==")
+    print("== Assemble Aseprite atlas (fish.png + fish.json) ==")
     for fw, fh in RESOLUTIONS:
         res_dir = out_root / f"{fw}x{fh}"
-        idle_fitted = [fit_frame(raw_by_name[n], fw, fh) for n in idle_names]
-        swim_fitted = [fit_frame(raw_by_name[n], fw, fh) for n in swim_names]
-        turn_fitted = [fit_frame(raw_by_name[n], fw, fh) for n in turn_names]
-        save_png(res_dir / "idle-sheet.png", assemble_sheet(idle_fitted, fw, fh))
-        save_png(res_dir / "swim-sheet.png", assemble_sheet(swim_fitted, fw, fh))
-        save_png(res_dir / "turn-sheet.png", assemble_sheet(turn_fitted, fw, fh))
+        fitted_rows: list[tuple[str, int, Image.Image, int]] = []
+        for name, (tag, local_i, duration) in zip(ordered_names, tag_frame_meta):
+            fitted_rows.append((tag, local_i, fit_frame(raw_by_name[name], fw, fh), duration))
+        write_aseprite_atlas(
+            res_dir,
+            fitted_rows,
+            fw=fw,
+            fh=fh,
+            sample_id=sample_id,
+            species_name=species_name,
+        )
+        # Remove legacy per-action sheets if present from older runs.
+        for legacy in ("idle-sheet.png", "swim-sheet.png", "turn-sheet.png"):
+            lp = res_dir / legacy
+            if lp.is_file():
+                lp.unlink()
+                print(f"  removed {lp.relative_to(ROOT)}")
 
     meta_path = out_root / "generation-meta.json"
     with open(meta_path, "w", encoding="utf-8") as fh:

@@ -26,12 +26,20 @@ Open `fish.json` → `meta.frameTags` to read pose tags (no code dig):
 
 Local frame **0** of every tag = shared neutral rest (handoffs).
 
-Pack from legacy per-action sheets (or after AI regen):
+**AI gen** writes the atlas directly (same prompts/variants/chroma/multi-res; only the final pack step changed):
 
 ```bash
-npm run pack-aseprite
-# or: python3 scripts/pack-aseprite-atlas.py [--sample bass-ai] [--res 48x24]
+npm run generate-ai-fish -- --species bass --from-reference
+# → assets/bass-ai/<WxH>/fish.png + fish.json
 ```
+
+**Optional re-pack** from gitignored raw frames only (no API):
+
+```bash
+npm run pack-aseprite -- --sample bass-ai
+```
+
+Runtime never loads per-action `*-sheet.png` (removed from assets).
 
 Samples: `bass-ai` · `trout-ai` · `shark-ai`  
 Resolutions: `32×16` · `48×24` (default) · `64×32` · `96×48`
@@ -63,7 +71,7 @@ npm run pack-aseprite
 npm run generate-ai-fish -- --species bass --from-reference --only-missing
 ```
 
-AI generation still needs `XAI_API_KEY` + pillow; then re-run `pack-aseprite`.
+AI generation needs `XAI_API_KEY` + pillow and emits `fish.png`/`fish.json` directly.
 
 ## Isolation
 
