@@ -83,7 +83,10 @@ def main() -> None:
                 raw = __import__("PIL.Image", fromlist=["Image"]).Image.open(
                     raw_dir / f"{name}.png"
                 ).convert("RGBA")
-                rows.append((tag, local_i, gen.fit_frame(raw, fw, fh), duration))
+                face_right = tag.startswith("idle") or tag.startswith("swim")
+                rows.append(
+                    (tag, local_i, gen.fit_frame(raw, fw, fh, face_right=face_right), duration)
+                )
             gen.write_aseprite_atlas(
                 res_dir,
                 rows,

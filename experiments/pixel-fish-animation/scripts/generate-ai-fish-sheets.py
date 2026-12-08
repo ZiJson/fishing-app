@@ -32,7 +32,7 @@ import urllib.request
 from io import BytesIO
 from pathlib import Path
 
-from PIL import Image, ImageFilter
+from PIL import Image, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 API = "https://api.x.ai/v1/images"
@@ -59,10 +59,19 @@ SWIM_SHEET_FRAMES = sum(v["frames"] for v in SWIM_VARIANTS)
 TURN_SHEET_FRAMES = sum(v["frames"] for v in TURN_VARIANTS)
 
 CHROMA = (255, 0, 255)
-CHROMA_TOL = 85
+# Model often emits impure hot-pink screens (~#E8019F), not perfect #FF00FF.
+# Key via edge flood-fill so rose/coral body paint is not punched out.
+CHROMA_TOL = 48
+CHROMA_G_MAX = 72
 NO_TEXT = (
     " Absolutely no text, letters, numbers, captions, labels, watermarks, or UI "
     "anywhere in the image. Only the fish sprite on solid pure magenta #FF00FF."
+)
+# Appended to every idle/swim frame so tags never flip mid-loop.
+FACE_RIGHT_LOCK = (
+    " ORIENTATION LOCK: full side view facing RIGHT only — head and snout on the "
+    "RIGHT side of the frame, tail on the LEFT. Do NOT mirror, flip, face left, "
+    "or show a frontal/three-quarter turn. Keep the same facing as the reference."
 )
 
 SPECIES_PRESETS: dict[str, tuple[str, str, str]] = {
@@ -80,10 +89,12 @@ SPECIES_PRESETS: dict[str, tuple[str, str, str]] = {
         "rainbow trout",
         "trout-ai",
         "16-bit era indie game pixel art sprite of one adult rainbow trout "
-        "(Oncorhynchus mykiss). Silvery body with pink-magenta lateral stripe, "
-        "small dark spots on back and dorsal/caudal fins, soft adipose fin hint, "
-        "forked tail. Hard chunky pixels, limited palette (~24 colors), crisp "
-        "1-pixel outline, no anti-aliasing. Flat solid pure magenta #FF00FF background.",
+        "(Oncorhynchus mykiss). Opaque silvery-olive body with a rose/coral lateral "
+        "stripe (NOT pure magenta #FF00FF — that color is background only), small dark "
+        "spots on back and dorsal/caudal fins, soft adipose fin hint, forked tail. "
+        "Body fill must stay opaque (no holes). Hard chunky pixels, limited palette "
+        "(~24 colors), crisp 1-pixel outline, no anti-aliasing. Flat solid pure magenta "
+        "#FF00FF background (chroma key).",
     ),
     "shark": (
         "reef shark",
@@ -182,37 +193,125 @@ def edit(
         return Image.open(BytesIO(r.read())).convert("RGBA")
 
 
+def is_chroma_bg(r: int, g: int, b: int) -> bool:
+    """Magenta / hot-pink screen colors (incl. impure model output).
+
+    Rejects silver/grey (g high) and peach/coral body paint (g mid, lower B).
+    """
+    if g > CHROMA_G_MAX:
+        return False
+    if r < 150:
+        return False
+    # Near-pure #FF00FF
+    if abs(r - 255) <= CHROMA_TOL and abs(b - 255) <= CHROMA_TOL:
+        return True
+    # Impure fuchsia/hot-pink screens (e.g. #E8019F): high R, low G, elevated B
+    if b >= 90 and r >= 180 and (r + b) > (2 * g + 100) and (r - g) >= 120:
+        return True
+    return False
+
+
 def chroma_key(img: Image.Image) -> Image.Image:
+    """Remove screen BG via edge flood-fill — keep enclosed fish body (incl. rose)."""
+    from collections import deque
+
     rgba = img.convert("RGBA")
     px = rgba.load()
     w, h = rgba.size
+
+    def is_bg_pixel(r: int, g: int, b: int, a: int) -> bool:
+        if a < 8:
+            return True
+        if is_chroma_bg(r, g, b):
+            return True
+        # Near-white spill only (not trout silver mid-greys)
+        if r >= 252 and g >= 252 and b >= 252:
+            return True
+        return False
+
+    seen = bytearray(w * h)
+    q: deque[tuple[int, int]] = deque()
+
+    def enqueue(x: int, y: int) -> None:
+        i = y * w + x
+        if seen[i]:
+            return
+        r, g, b, a = px[x, y]
+        if not is_bg_pixel(r, g, b, a):
+            return
+        seen[i] = 1
+        q.append((x, y))
+
+    for x in range(w):
+        enqueue(x, 0)
+        enqueue(x, h - 1)
     for y in range(h):
-        for x in range(w):
-            r, g, b, a = px[x, y]
-            if (
-                abs(r - CHROMA[0]) <= CHROMA_TOL
-                and abs(b - CHROMA[2]) <= CHROMA_TOL
-                and g <= CHROMA_TOL + 60
-            ):
-                px[x, y] = (0, 0, 0, 0)
-            elif r > 248 and g > 248 and b > 248:
-                px[x, y] = (0, 0, 0, 0)
-            elif r >= 180 and b >= 150 and g <= 150 and (r + b) > 2 * g + 60:
-                px[x, y] = (0, 0, 0, 0)
-            elif a and r > g + 40 and b > g + 20 and r > 160:
-                px[x, y] = (0, 0, 0, 0)
+        enqueue(0, y)
+        enqueue(w - 1, y)
+
+    while q:
+        x, y = q.popleft()
+        px[x, y] = (0, 0, 0, 0)
+        if x > 0:
+            enqueue(x - 1, y)
+        if x + 1 < w:
+            enqueue(x + 1, y)
+        if y > 0:
+            enqueue(x, y - 1)
+        if y + 1 < h:
+            enqueue(x, y + 1)
+
+    # Soft fringe: only clear remaining chroma-like pixels that touch transparency
     alpha = rgba.split()[-1]
     inv = Image.eval(alpha, lambda v: 255 - v)
-    grow = inv.filter(ImageFilter.MaxFilter(5))
+    grow = inv.filter(ImageFilter.MaxFilter(3))
     grow_px = grow.load()
     px = rgba.load()
     for y in range(h):
         for x in range(w):
-            if grow_px[x, y] > 180:
+            if grow_px[x, y] > 200:
                 r, g, b, a = px[x, y]
-                if a and ((r >= 160 and b >= 140 and g < 160) or (r > g + 30 and b > g + 15)):
+                if a and is_chroma_bg(r, g, b):
                     px[x, y] = (0, 0, 0, 0)
     return rgba
+
+
+def facing_hint(img: Image.Image) -> str | None:
+    """Guess side-view facing from snout thinness. None if frontal/ambiguous."""
+    alpha = img.split()[-1]
+    box = alpha.getbbox()
+    if not box:
+        return None
+    l, t, r, b = box
+    bw, bh = r - l, b - t
+    if bw < 8 or bh < 4:
+        return None
+    px = alpha.load()
+    band = max(2, bw // 5)
+
+    def max_col_h(x0: int, x1: int) -> int:
+        best = 0
+        for x in range(x0, x1):
+            col = sum(1 for y in range(t, b) if px[x, y] > 16)
+            if col > best:
+                best = col
+        return best
+
+    left_h = max_col_h(l, l + band)
+    right_h = max_col_h(r - band, r)
+    # Frontal / rolled views look similarly thick on both ends
+    if abs(left_h - right_h) < max(2, int(0.18 * max(left_h, right_h, 1))):
+        return None
+    # Thinner end = snout
+    return "left" if left_h < right_h else "right"
+
+
+def force_facing_right(img: Image.Image) -> Image.Image:
+    """Mirror if side-view clearly faces left (idle/swim tags)."""
+    hint = facing_hint(img)
+    if hint == "left":
+        return ImageOps.mirror(img)
+    return img
 
 
 def bbox_opaque(img: Image.Image, pad_frac: float = 0.06) -> tuple[int, int, int, int]:
@@ -230,8 +329,16 @@ def bbox_opaque(img: Image.Image, pad_frac: float = 0.06) -> tuple[int, int, int
     )
 
 
-def fit_frame(img: Image.Image, fw: int, fh: int) -> Image.Image:
+def fit_frame(
+    img: Image.Image,
+    fw: int,
+    fh: int,
+    *,
+    face_right: bool = False,
+) -> Image.Image:
     keyed = chroma_key(img)
+    if face_right:
+        keyed = force_facing_right(keyed)
     cropped = keyed.crop(bbox_opaque(keyed))
     margin = max(1, min(fw, fh) // 16)
     max_w, max_h = fw - 2 * margin, fh - 2 * margin
@@ -460,58 +567,79 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
         ("idle3_3", f"Idle3 settle to neutral, mouth CLOSED. {n} Magenta #FF00FF." + NO_TEXT)
     )
 
-    # --- swim1 (6) cruise ---
+    # --- swim1 (6) cruise — facing must stay RIGHT for every local frame ---
     jobs.append(
-        ("swim1_0", f"CRITICAL: swim1 start = master neutral (no wag yet). {n} Magenta #FF00FF." + NO_TEXT)
+        (
+            "swim1_0",
+            f"CRITICAL: swim1 start = master neutral (no wag yet). {n} Magenta #FF00FF."
+            + FACE_RIGHT_LOCK
+            + NO_TEXT,
+        )
     )
     jobs.append(
         (
             "swim1_1",
             f"Swim1 cruise: {fish} facing RIGHT, mild caudal UP, slight S-curve. Magenta #FF00FF."
+            + FACE_RIGHT_LOCK
             + NO_TEXT,
         )
     )
     jobs.append(
         (
             "swim1_2",
-            f"Swim1 cruise: {fish} facing RIGHT, caudal mid-up. Magenta #FF00FF." + NO_TEXT,
+            f"Swim1 cruise: {fish} facing RIGHT, caudal mid-up. Magenta #FF00FF."
+            + FACE_RIGHT_LOCK
+            + NO_TEXT,
         )
     )
     jobs.append(
         (
             "swim1_3",
-            f"Swim1 cruise: {fish} facing RIGHT, caudal mildly DOWN. Magenta #FF00FF." + NO_TEXT,
+            f"Swim1 cruise: {fish} facing RIGHT, caudal mildly DOWN. Magenta #FF00FF."
+            + FACE_RIGHT_LOCK
+            + NO_TEXT,
         )
     )
     jobs.append(
         (
             "swim1_4",
             f"Swim1 cruise: {fish} facing RIGHT, caudal mid-down returning. Magenta #FF00FF."
+            + FACE_RIGHT_LOCK
             + NO_TEXT,
         )
     )
     jobs.append(
-        ("swim1_5", f"CRITICAL: swim1 end returns to master neutral. {n} Magenta #FF00FF." + NO_TEXT)
+        (
+            "swim1_5",
+            f"CRITICAL: swim1 end returns to master neutral. {n} Magenta #FF00FF."
+            + FACE_RIGHT_LOCK
+            + NO_TEXT,
+        )
     )
 
     # --- swim2 (6) deep / aggressive wag (distinct from swim1) ---
     jobs.append(
         (
             "swim2_0",
-            f"CRITICAL: swim2 start MUST MATCH master neutral. {n} Magenta #FF00FF." + NO_TEXT,
+            f"CRITICAL: swim2 start MUST MATCH master neutral. {n} Magenta #FF00FF."
+            + FACE_RIGHT_LOCK
+            + NO_TEXT,
         )
     )
     jobs.append(
         (
             "swim2_1",
             f"Swim2 DEEP wag (different from cruise): {fish} facing RIGHT, STRONG caudal UP, "
-            "pronounced S-curve, body pitched slightly. Magenta #FF00FF." + NO_TEXT,
+            "pronounced S-curve, body pitched slightly. Magenta #FF00FF."
+            + FACE_RIGHT_LOCK
+            + NO_TEXT,
         )
     )
     jobs.append(
         (
             "swim2_2",
             f"Swim2 DEEP wag: {fish} facing RIGHT, caudal extreme UP, body arched. Magenta #FF00FF."
+            + FACE_RIGHT_LOCK
             + NO_TEXT,
         )
     )
@@ -519,18 +647,27 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
         (
             "swim2_3",
             f"Swim2 DEEP wag: {fish} facing RIGHT, STRONG caudal DOWN, opposite S-curve. "
-            "Magenta #FF00FF." + NO_TEXT,
+            "Magenta #FF00FF."
+            + FACE_RIGHT_LOCK
+            + NO_TEXT,
         )
     )
     jobs.append(
         (
             "swim2_4",
             f"Swim2 DEEP wag: {fish} facing RIGHT, caudal mid-down returning from deep stroke. "
-            "Magenta #FF00FF." + NO_TEXT,
+            "Magenta #FF00FF."
+            + FACE_RIGHT_LOCK
+            + NO_TEXT,
         )
     )
     jobs.append(
-        ("swim2_5", f"CRITICAL: swim2 end returns to master neutral. {n} Magenta #FF00FF." + NO_TEXT)
+        (
+            "swim2_5",
+            f"CRITICAL: swim2 end returns to master neutral. {n} Magenta #FF00FF."
+            + FACE_RIGHT_LOCK
+            + NO_TEXT,
+        )
     )
 
     # --- turn1 (5) standard ---
@@ -590,7 +727,13 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
             f"Same {fish} identity. Magenta #FF00FF." + NO_TEXT,
         )
     )
-    return jobs
+    # Ensure every idle/swim prompt carries the orientation lock (idempotent).
+    locked: list[tuple[str, str]] = []
+    for name, prompt in jobs:
+        if (name.startswith("idle") or name.startswith("swim")) and FACE_RIGHT_LOCK not in prompt:
+            prompt = prompt + FACE_RIGHT_LOCK
+        locked.append((name, prompt))
+    return locked
 
 
 # Legacy raw names → new variant-prefixed names (swim_0 → swim1_0, turn_0 → turn1_0)
@@ -790,7 +933,16 @@ def run_generation(
         res_dir = out_root / f"{fw}x{fh}"
         fitted_rows: list[tuple[str, int, Image.Image, int]] = []
         for name, (tag, local_i, duration) in zip(ordered_names, tag_frame_meta):
-            fitted_rows.append((tag, local_i, fit_frame(raw_by_name[name], fw, fh), duration))
+            # idle/swim must face RIGHT within the tag; turn* intentionally rotates.
+            face_right = tag.startswith("idle") or tag.startswith("swim")
+            fitted_rows.append(
+                (
+                    tag,
+                    local_i,
+                    fit_frame(raw_by_name[name], fw, fh, face_right=face_right),
+                    duration,
+                )
+            )
         write_aseprite_atlas(
             res_dir,
             fitted_rows,

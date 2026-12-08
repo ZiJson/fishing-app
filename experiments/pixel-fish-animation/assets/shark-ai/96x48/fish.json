@@ -758,7 +758,7 @@
     }
   },
   "meta": {
-    "app": "Pixel Fish Animation Lab packer",
+    "app": "Pixel Fish Animation Lab AI generator",
     "version": "1.0",
     "image": "fish.png",
     "format": "RGBA8888",
@@ -773,7 +773,7 @@
         "from": 0,
         "to": 3,
         "direction": "forward",
-        "data": "mouth closed"
+        "data": "closed fins"
       },
       {
         "name": "idle2",
@@ -818,19 +818,6 @@
         "data": "banked / tight roll"
       }
     ],
-    "layers": [
-      {
-        "name": "fish",
-        "opacity": 255,
-        "blendMode": "normal"
-      }
-    ],
-    "sliceNotes": "One horizontal atlas. Tag local frame 0 = shared neutral rest for handoffs. Tags: idle1/2/3, swim1/2, turn1/2. ZiJason: open fish.json \u2192 meta.frameTags.",
-    "sampleId": "shark-ai",
-    "resolution": "96x48",
-    "frameWidth": 96,
-    "frameHeight": 48,
-    "frameCount": 36,
     "frameKeys": [
       "idle1_0",
       "idle1_1",
@@ -868,6 +855,21 @@
       "turn2_2",
       "turn2_3",
       "turn2_4"
-    ]
+    ],
+    "layers": [
+      {
+        "name": "fish",
+        "opacity": 255,
+        "blendMode": "normal"
+      }
+    ],
+    "sliceNotes": "One horizontal atlas. Tag local frame 0 = shared neutral rest. Tags: idle1/2/3, swim1/2, turn1/2. Open fish.json \u2192 meta.frameTags.",
+    "sampleId": "shark-ai",
+    "species": "reef shark",
+    "resolution": "96x48",
+    "frameWidth": 96,
+    "frameHeight": 48,
+    "frameCount": 36,
+    "model": "grok-imagine-image-2.0"
   }
 }

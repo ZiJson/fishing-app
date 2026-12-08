@@ -7,12 +7,6 @@
     "sharedLocalFrame": 0,
     "notes": "idle1_0 master rest; each variant local 0 = that rest; swim* last returns to rest; turn* last = left-facing exit rest"
   },
-  "resolutions": [
-    "32x16",
-    "48x24",
-    "64x32",
-    "96x48"
-  ],
   "tags": [
     {
       "id": "idle1",
@@ -60,8 +54,10 @@
       "label": "banked / tight roll"
     }
   ],
-  "output": {
-    "atlas": "fish.png",
-    "json": "fish.json"
-  }
+  "resolutions": [
+    "32x16",
+    "48x24",
+    "64x32",
+    "96x48"
+  ]
 }
