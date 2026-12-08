@@ -6,3 +6,6 @@ expo-env.d.ts
 *.tsbuildinfo
 .DS_Store
 scripts/_ai_*_raw/
+
+__pycache__/
+*.pyc
