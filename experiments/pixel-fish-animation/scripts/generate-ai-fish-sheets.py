@@ -8,7 +8,8 @@ Primary output under assets/<sample-id>/<W>x<H>/:
 Tags (left→right): idle1 idle2 idle3 swim1 swim2 turn1 turn2
 Local frame 0 of every tag = shared neutral rest for handoffs.
 
-Raw intermediates stay in scripts/_ai_<sample-id>_raw/ (gitignored).
+Raw intermediates stay in scripts/_ai_<sample-id>_raw/ (pose frames gitignored).
+base.png in that raw dir is retained after a successful run (never unlinked/cleaned).
 Does NOT write idle/swim/turn-sheet.png.
 
 Requires: XAI_API_KEY, pillow. Never prints the API key.
@@ -952,8 +953,11 @@ def run_generation(
             species_name=species_name,
         )
         # Remove legacy per-action sheets if present from older runs.
+        # Never touch raw_dir/base.png — retained for inspection / re-edits.
         for legacy in ("idle-sheet.png", "swim-sheet.png", "turn-sheet.png"):
             lp = res_dir / legacy
+            if lp.name == "base.png":
+                continue
             if lp.is_file():
                 lp.unlink()
                 print(f"  removed {lp.relative_to(ROOT)}")
@@ -963,6 +967,14 @@ def run_generation(
         json.dump(meta, fh, indent=2)
         fh.write("\n")
     print(f"  wrote {meta_path.relative_to(ROOT)}")
+
+    # Keep raw base.png after a successful run (do not delete / clean it up).
+    kept_base = raw_dir / "base.png"
+    if kept_base.is_file():
+        print(f"  retained {kept_base.relative_to(ROOT)}")
+    elif not assemble_only:
+        print(f"ERROR: expected retained {kept_base.relative_to(ROOT)} missing", file=sys.stderr)
+        sys.exit(1)
     print("DONE")
 
 
