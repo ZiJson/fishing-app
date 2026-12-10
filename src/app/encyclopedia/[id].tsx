@@ -1,12 +1,20 @@
 import { EmptyState } from '@/components/empty-state';
+import { PrimaryButton } from '@/components/primary-button';
+import { getAquariumResidentByCatchId, insertAquariumResident } from '@/data/aquarium';
+import { notifyAquariumChanged } from '@/data/aquarium-events';
 import { getCatchById } from '@/data/catches';
-import type { CatchRecord } from '@/data/types';
+import type { AquariumResident, CatchRecord } from '@/data/types';
+import {
+  FishAnimationError,
+  fishAnimationStatusMessage,
+  generateFishAnimationForCatch,
+} from '@/services/fishAnimation';
 import { colors } from '@/theme/colors';
 import { Image } from 'expo-image';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View, useColorScheme } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, Text, View, useColorScheme } from 'react-native';
 
 function formatCatchDate(iso: string): string {
   try {
@@ -22,47 +30,103 @@ function formatCatchDate(iso: string): string {
   }
 }
 
+function newResidentId(): string {
+  return `aq_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export default function EncyclopediaDetailScreen() {
   useColorScheme();
   const db = useSQLiteContext();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [record, setRecord] = useState<CatchRecord | null>(null);
+  const [resident, setResident] = useState<AquariumResident | null>(null);
   const [loading, setLoading] = useState(true);
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!id) {
+      setError('找不到這筆漁獲');
+      setLoading(false);
+      return;
+    }
+    try {
+      const row = await getCatchById(db, id);
+      setRecord(row);
+      if (!row) {
+        setError('這筆紀錄不存在或已被刪除');
+        setResident(null);
+        return;
+      }
+      const existing = await getAquariumResidentByCatchId(db, id);
+      setResident(existing);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '無法載入詳情');
+    } finally {
+      setLoading(false);
+    }
+  }, [db, id]);
 
   useEffect(() => {
     let cancelled = false;
-
-    async function load() {
-      if (!id) {
-        setError('找不到這筆漁獲');
-        setLoading(false);
-        return;
-      }
-      try {
-        const row = await getCatchById(db, id);
-        if (!cancelled) {
-          setRecord(row);
-          if (!row) {
-            setError('這筆紀錄不存在或已被刪除');
-          }
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : '無法載入詳情');
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void load();
+    void (async () => {
+      await load();
+      if (cancelled) return;
+    })();
     return () => {
       cancelled = true;
     };
-  }, [db, id]);
+  }, [load]);
+
+  const addToAquarium = async () => {
+    if (!record || adding) return;
+    setAdding(true);
+    try {
+      const existing = await getAquariumResidentByCatchId(db, record.id);
+      if (existing) {
+        setResident(existing);
+        Alert.alert('已在魚缸裡', '這筆紀錄已經加入過魚缸了。', [
+          { text: '查看魚缸', onPress: () => router.push('/') },
+          { text: '好', style: 'cancel' },
+        ]);
+        return;
+      }
+
+      const generated = await generateFishAnimationForCatch({
+        catchId: record.id,
+        species: record.species,
+      });
+
+      const created = await insertAquariumResident(db, {
+        id: newResidentId(),
+        catchId: generated.catchId,
+        species: generated.species,
+        sampleId: generated.sampleId,
+        resolution: generated.resolution,
+        createdAt: new Date().toISOString(),
+      });
+      setResident(created);
+      notifyAquariumChanged();
+
+      Alert.alert(
+        '已加入魚缸',
+        `已產生 ${generated.resolution} 像素動畫（${generated.sampleId}）。`,
+        [
+          { text: '查看魚缸', onPress: () => router.push('/') },
+          { text: '繼續看紀錄', style: 'cancel' },
+        ]
+      );
+    } catch (err) {
+      if (err instanceof FishAnimationError && err.code === 'unsupported_species') {
+        Alert.alert('尚不支援此魚種動畫', fishAnimationStatusMessage(err));
+      } else {
+        Alert.alert('無法加入魚缸', fishAnimationStatusMessage(err));
+      }
+    } finally {
+      setAdding(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -120,6 +184,29 @@ export default function EncyclopediaDetailScreen() {
               </Text>
             </View>
           ) : null}
+
+          {/* Record actions — currently only 「加入魚缸」; more buttons can hook here later. */}
+          <View style={{ gap: 10, marginTop: 8 }}>
+            <PrimaryButton
+              label={resident ? '已在魚缸' : '加入魚缸'}
+              loading={adding}
+              disabled={Boolean(resident)}
+              onPress={() => {
+                void addToAquarium();
+              }}
+            />
+            {resident ? (
+              <PrimaryButton
+                label="查看魚缸"
+                variant="secondary"
+                onPress={() => router.push('/')}
+              />
+            ) : (
+              <Text style={{ fontSize: 13, color: colors.secondaryLabel, lineHeight: 18 }}>
+                會依魚種向後端產生像素動畫（預設解析度見 FISH_ATLAS_RESOLUTION），再放進魚缸。
+              </Text>
+            )}
+          </View>
         </View>
       </ScrollView>
     </>

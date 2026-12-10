@@ -44,7 +44,9 @@ ROOT = Path(__file__).resolve().parents[1]
 API = "https://api.x.ai/v1/images"
 MODEL = "grok-imagine-image-2.0"
 
-RESOLUTIONS = [(32, 16), (48, 24), (64, 32), (96, 48)]
+ALL_RESOLUTIONS = [(32, 16), (48, 24), (64, 32), (96, 48)]
+# Product default — overridden by --resolution / FISH_ATLAS_RESOLUTION (see resolve_resolutions).
+RESOLUTIONS = list(ALL_RESOLUTIONS)
 
 # --- Pose tags (must match fish.json meta.frameTags / TS catalog) ---
 # idle3 removed — atlas is idle1, idle2, swim1, swim2, turn1, turn2 only.
@@ -997,6 +999,46 @@ def resolve_species(args: argparse.Namespace) -> tuple[str, str, str]:
     return name, args.sample_id or f"{slugify(name)}-ai", generic_base_style(name, args.prompt_extra)
 
 
+def parse_resolution_token(token: str) -> tuple[int, int]:
+    cleaned = token.strip().lower().replace("×", "x")
+    m = re.fullmatch(r"(\d+)x(\d+)", cleaned)
+    if not m:
+        raise argparse.ArgumentTypeError(
+            f"invalid resolution {token!r}; expected WxH like 96x48"
+        )
+    return int(m.group(1)), int(m.group(2))
+
+
+def resolve_resolutions(args: argparse.Namespace) -> list[tuple[int, int]]:
+    """Product path: one resolution via --resolution or FISH_ATLAS_RESOLUTION (default 96x48).
+
+    Lab playground may pass --all-resolutions to rebuild every size.
+    """
+    if args.all_resolutions:
+        return list(ALL_RESOLUTIONS)
+    tokens: list[str] = []
+    if args.resolution:
+        tokens.extend(args.resolution)
+    env = os.environ.get("FISH_ATLAS_RESOLUTION", "").strip()
+    if env:
+        tokens.append(env)
+    if not tokens:
+        tokens = ["96x48"]
+    out: list[tuple[int, int]] = []
+    seen: set[tuple[int, int]] = set()
+    for token in tokens:
+        pair = parse_resolution_token(token)
+        if pair not in ALL_RESOLUTIONS:
+            raise SystemExit(
+                f"ERROR: unsupported resolution {token!r}; "
+                f"allowed: {', '.join(f'{w}x{h}' for w, h in ALL_RESOLUTIONS)}"
+            )
+        if pair not in seen:
+            seen.add(pair)
+            out.append(pair)
+    return out
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Per-action AI fish sheets with pose variants.")
     p.add_argument("--species", default="bass", help="Preset key or free-form name")
@@ -1022,6 +1064,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--only-missing",
         action="store_true",
         help="Only generate frames that are missing under _ai_*_raw (implies reuse)",
+    )
+    p.add_argument(
+        "--resolution",
+        action="append",
+        default=None,
+        metavar="WxH",
+        help="Only assemble this resolution (repeatable). Default/env FISH_ATLAS_RESOLUTION=96x48.",
+    )
+    p.add_argument(
+        "--all-resolutions",
+        action="store_true",
+        help="Assemble every lab resolution (32/48/64/96). Overrides --resolution / env.",
     )
     p.add_argument("--list-presets", action="store_true")
     p.add_argument("--dry-run", action="store_true")
@@ -1060,13 +1114,18 @@ def run_generation(
     reuse_raw: bool,
     dry_run: bool,
     assemble_only: bool,
+    resolutions: list[tuple[int, int]] | None = None,
 ) -> None:
+    global RESOLUTIONS
+    RESOLUTIONS = list(resolutions) if resolutions else list(ALL_RESOLUTIONS)
+
     raw_dir = ROOT / "scripts" / f"_ai_{sample_id}_raw"
     out_root = ROOT / "assets" / sample_id
     plan = pose_plan(species_name)
 
     print(f"species={species_name!r} sample_id={sample_id!r} frames={len(plan)}")
     print(f"atlas frames={ATLAS_FRAME_COUNT} → fish.png + fish.json")
+    print(f"resolutions: {', '.join(f'{w}x{h}' for w, h in RESOLUTIONS)}")
     print(
         "tags: "
         + ",".join(t["id"] for t in ATLAS_TAGS)
@@ -1260,6 +1319,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.only_missing:
         reuse = True
     name, sample_id, style = resolve_species(args)
+    resolutions = resolve_resolutions(args)
     run_generation(
         name,
         sample_id,
@@ -1268,6 +1328,7 @@ def main(argv: list[str] | None = None) -> None:
         reuse_raw=reuse,
         dry_run=args.dry_run,
         assemble_only=args.assemble_only,
+        resolutions=resolutions,
     )
 
 
