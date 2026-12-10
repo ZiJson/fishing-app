@@ -26,6 +26,15 @@ export type GenerateFishAnimationResult = {
   status: 'ready';
   cached: boolean;
   matchedAliases: string[];
+  /**
+   * Paths under `src/assets/` for the already-generated atlas.
+   * Aquarium loads these locally; it must not call this generate endpoint again.
+   */
+  atlas: {
+    dir: string;
+    png: string;
+    json: string;
+  };
 };
 
 export type GenerateFishAnimationFailure = {
@@ -165,6 +174,7 @@ export function generateFishAnimation(
   // Product generation always uses project config (default 96×48), ignoring multi-res.
   const resolution = configured ?? requested ?? DEFAULT_FISH_ATLAS_RESOLUTION;
   const { frameWidth, frameHeight } = parseResolutionSize(resolution);
+  const dir = `fish-atlases/${resolved.sampleId}/${resolution}`;
 
   return {
     catchId,
@@ -176,5 +186,10 @@ export function generateFishAnimation(
     status: 'ready',
     cached: true,
     matchedAliases: resolved.matchedAliases,
+    atlas: {
+      dir,
+      png: `${dir}/fish.png`,
+      json: `${dir}/fish.json`,
+    },
   };
 }

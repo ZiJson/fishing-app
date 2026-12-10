@@ -5,7 +5,34 @@ import {
   parseResolutionSize,
 } from '@/config/fish-atlas';
 import { parseAsepriteJson } from '@/lib/aseprite';
+import type { AquariumResident } from '@/data/types';
 import type { AsepriteJson, AsepriteSheet, LoopMode } from '@/types/aseprite';
+
+/** Paths relative to `src/assets/` for an already-generated atlas. */
+export type AtlasAssetPaths = {
+  /** e.g. `fish-atlases/bass-ai/96x48` */
+  dir: string;
+  /** e.g. `fish-atlases/bass-ai/96x48/fish.png` */
+  png: string;
+  /** e.g. `fish-atlases/bass-ai/96x48/fish.json` */
+  json: string;
+};
+
+/**
+ * Resolve on-disk / bundle paths for a generated atlas.
+ * Aquarium playback loads these via Metro `require` — never re-calls generate.
+ */
+export function atlasAssetPaths(
+  sampleId: FishAtlasSampleId,
+  resolutionId: FishAtlasResolutionId
+): AtlasAssetPaths {
+  const dir = `fish-atlases/${sampleId}/${resolutionId}`;
+  return {
+    dir,
+    png: `${dir}/fish.png`,
+    json: `${dir}/fish.json`,
+  };
+}
 
 export type PoseTagId = 'idle1' | 'idle2' | 'swim1' | 'swim2' | 'turn1' | 'turn2';
 export type IdleVariantId = 'idle1' | 'idle2';
@@ -80,11 +107,30 @@ export function getProductAtlas(
   resolutionId: FishAtlasResolutionId = getFishAtlasResolution()
 ): FishAtlas {
   const base = atlases[sampleId];
+  if (!base) {
+    throw new Error(`No bundled atlas for sample ${sampleId}`);
+  }
   if (resolutionId === base.resolutionId) {
     return base;
   }
-  // Playback still uses the bundled 96×48 sheet; report requested resolution in id for debugging.
+  // Product ships 96×48 only; still return that sheet when resolution metadata differs.
   return { ...base, id: `${sampleId}-${resolutionId}`, resolutionId };
+}
+
+/**
+ * Aquarium open path: load the resident's already-generated atlas from the
+ * local catalog (`src/assets/fish-atlases/<sample>/<WxH>/fish.{png,json}`).
+ * Does **not** hit `/api/generate-fish-animation`.
+ */
+export function loadResidentAtlas(resident: Pick<AquariumResident, 'sampleId' | 'resolution'>): {
+  atlas: FishAtlas;
+  paths: AtlasAssetPaths;
+} {
+  const paths = atlasAssetPaths(resident.sampleId, resident.resolution);
+  return {
+    atlas: getProductAtlas(resident.sampleId, resident.resolution),
+    paths,
+  };
 }
 
 export const IDLE_TAGS: PoseTagDef[] = [

@@ -13,6 +13,12 @@ export type FishAnimationResult = {
   status: 'ready';
   cached: boolean;
   matchedAliases: string[];
+  /** Paths under `src/assets/` — aquarium loads these; does not re-generate. */
+  atlas: {
+    dir: string;
+    png: string;
+    json: string;
+  };
 };
 
 export type FishAnimationErrorCode =

@@ -115,7 +115,7 @@ To serve an **exported** production bundle locally for testing: `npx expo export
 | --- | --- |
 | App route | `POST /api/generate-fish-animation` |
 | Body | `{ "catchId": string, "species": string, "resolution"?: "96x48" }` |
-| Success | `{ catchId, species, sampleId, resolution, frameWidth, frameHeight, status: "ready", cached, matchedAliases }` |
+| Success | `{ catchId, species, sampleId, resolution, frameWidth, frameHeight, status: "ready", cached, matchedAliases, atlas: { dir, png, json } }` — aquarium later loads `src/assets/<atlas.png|json>` only (no re-generate) |
 | Config | `FISH_ATLAS_RESOLUTION` / `EXPO_PUBLIC_FISH_ATLAS_RESOLUTION` (default `96x48`) |
 | Supported samples | `bass-ai`, `trout-ai`, `snakehead-ai` (species aliases: 黑鱸 / 虹鱒 / 雷魚 …) |
 

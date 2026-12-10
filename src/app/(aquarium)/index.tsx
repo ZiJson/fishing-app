@@ -63,7 +63,7 @@ function AquariumBody({
       <View style={styles.centered}>
         <EmptyState
           title="魚缸還是空的"
-          message="到「圖鑑」打開一筆漁獲紀錄，按「加入魚缸」。伺服器會依魚種產生像素動畫（預設 96×48），再游進這裡。"
+          message="到「圖鑑」打開一筆漁獲紀錄，按「加入魚缸」產生像素動畫（僅那時呼叫後端）。之後打開魚缸只載入已產生的 fish.png / fish.json，不會重新產生。"
         />
       </View>
     );

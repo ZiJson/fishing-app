@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   actionTag,
-  getProductAtlas,
   getTagDef,
+  loadResidentAtlas,
   pickRandomIdleTag,
   pickRandomSwimTag,
   pickRandomTurnTag,
@@ -75,7 +75,8 @@ export function useSwimmingFish({
   index = 0,
   enabled = true,
 }: Options) {
-  const atlas = getProductAtlas(sampleId, resolutionId);
+  // Load cached atlas only — never POST /api/generate-fish-animation here.
+  const { atlas } = loadResidentAtlas({ sampleId, resolution: resolutionId });
   const fishW = atlas.frameWidth * scale;
   const fishH = atlas.frameHeight * scale;
 
