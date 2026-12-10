@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 /**
  * Initialize connection settings and migrate the catches / aquarium schema.
@@ -47,6 +47,13 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
         );
         CREATE INDEX IF NOT EXISTS idx_aquarium_residents_created_at
           ON aquarium_residents (created_at DESC);
+      `);
+    }
+    if (version.user_version < 3) {
+      // On-demand atlases: persist local file URIs (not Metro-bundled samples).
+      await db.execAsync(`
+        ALTER TABLE aquarium_residents ADD COLUMN atlas_png_uri TEXT NOT NULL DEFAULT '';
+        ALTER TABLE aquarium_residents ADD COLUMN atlas_json_uri TEXT NOT NULL DEFAULT '';
       `);
     }
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);

@@ -1,12 +1,16 @@
+import { spawn } from 'node:child_process';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+
 import {
   DEFAULT_FISH_ATLAS_RESOLUTION,
-  FISH_ATLAS_SAMPLES,
+  getFishAtlasGeneratorMode,
   getFishAtlasResolution,
   parseFishAtlasResolution,
   parseResolutionSize,
   type FishAtlasResolutionId,
-  type FishAtlasSampleId,
 } from '@/config/fish-atlas';
+import type { AsepriteJson } from '@/types/aseprite';
 
 export type GenerateFishAnimationInput = {
   catchId: string;
@@ -18,27 +22,26 @@ export type GenerateFishAnimationInput = {
 export type GenerateFishAnimationResult = {
   catchId: string;
   species: string;
-  sampleId: FishAtlasSampleId;
+  sampleId: string;
   resolution: FishAtlasResolutionId;
   frameWidth: number;
   frameHeight: number;
-  /** Atlas is ready for client catalog playback (bundled product assets). */
   status: 'ready';
-  cached: boolean;
+  /** false — produced in this request (on-demand). */
+  cached: false;
+  generator: 'lab' | 'procedural';
   matchedAliases: string[];
-  /**
-   * Paths under `src/assets/` for the already-generated atlas.
-   * Aquarium loads these locally; it must not call this generate endpoint again.
-   */
-  atlas: {
-    dir: string;
-    png: string;
-    json: string;
-  };
+  /** PNG bytes as base64 (no data: prefix) for client FileSystem persistence. */
+  pngBase64: string;
+  /** Parsed Aseprite hash JSON for the generated atlas. */
+  sheetJson: AsepriteJson;
+  /** Server-side catch-scoped dir (gitignored) for optional GET. */
+  serverAtlasDir: string;
 };
 
 export type GenerateFishAnimationFailure = {
-  code: 'bad_request' | 'unsupported_species' | 'unsupported_resolution';
+  code:
+    'bad_request' | 'unsupported_resolution' | 'missing_api_key' | 'generate_failed' | 'timeout';
   message: string;
 };
 
@@ -54,13 +57,15 @@ export function isGenerateFishAnimationFailure(err: unknown): err is GenerateFis
 }
 
 type SpeciesRule = {
-  sampleId: FishAtlasSampleId;
+  sampleId: string;
+  speciesArg: string;
   aliases: string[];
 };
 
 const SPECIES_RULES: SpeciesRule[] = [
   {
     sampleId: 'bass-ai',
+    speciesArg: 'bass',
     aliases: [
       'bass',
       'largemouth',
@@ -76,10 +81,12 @@ const SPECIES_RULES: SpeciesRule[] = [
   },
   {
     sampleId: 'trout-ai',
+    speciesArg: 'trout',
     aliases: ['trout', 'rainbow trout', '虹鱒', '虹鳟', '鱒魚', '鳟鱼', '櫻花鉤吻鮭', '樱花钩吻鲑'],
   },
   {
     sampleId: 'snakehead-ai',
+    speciesArg: 'snakehead',
     aliases: [
       'snakehead',
       'northern snakehead',
@@ -98,44 +105,108 @@ function normalizeSpecies(raw: string): string {
   return raw.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-export function resolveSpeciesSample(species: string): {
-  sampleId: FishAtlasSampleId;
-  matchedAliases: string[];
-} | null {
-  const normalized = normalizeSpecies(species);
-  if (!normalized) return null;
+function slugify(name: string): string {
+  return (
+    name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '') || 'fish'
+  );
+}
 
+export function resolveSpeciesTarget(species: string): {
+  sampleId: string;
+  speciesArg: string;
+  matchedAliases: string[];
+} {
+  const normalized = normalizeSpecies(species);
   for (const rule of SPECIES_RULES) {
     for (const alias of rule.aliases) {
       const a = alias.toLowerCase();
       if (normalized === a || normalized.includes(a) || a.includes(normalized)) {
-        return { sampleId: rule.sampleId, matchedAliases: [alias] };
+        return {
+          sampleId: rule.sampleId,
+          speciesArg: rule.speciesArg,
+          matchedAliases: [alias],
+        };
       }
     }
   }
+  // Free-form — lab script accepts any --species string.
+  return {
+    sampleId: `${slugify(species)}-ai`,
+    speciesArg: species.trim(),
+    matchedAliases: [species.trim()],
+  };
+}
 
-  // Direct sample id / preset key
-  if ((FISH_ATLAS_SAMPLES as readonly string[]).includes(normalized)) {
-    return { sampleId: normalized as FishAtlasSampleId, matchedAliases: [normalized] };
-  }
-  if (normalized === 'bass' || normalized.endsWith('-ai')) {
-    const maybe = normalized.endsWith('-ai') ? normalized : `${normalized}-ai`;
-    if ((FISH_ATLAS_SAMPLES as readonly string[]).includes(maybe)) {
-      return { sampleId: maybe as FishAtlasSampleId, matchedAliases: [normalized] };
-    }
-  }
+function repoRoot(): string {
+  // Expo API routes compile under project root; walk up from cwd if needed.
+  return process.cwd();
+}
 
-  return null;
+function generatedAtlasRoot(): string {
+  return path.join(repoRoot(), '.generated', 'atlases');
+}
+
+function runProcess(
+  command: string,
+  args: string[],
+  opts: { cwd: string; env: NodeJS.ProcessEnv; timeoutMs: number }
+): Promise<{ stdout: string; stderr: string }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      cwd: opts.cwd,
+      env: opts.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => {
+      child.kill('SIGTERM');
+      reject({
+        code: 'timeout',
+        message: `魚動畫產生逾時（>${Math.round(opts.timeoutMs / 1000)}s）。`,
+      } satisfies GenerateFishAnimationFailure);
+    }, opts.timeoutMs);
+
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString('utf8');
+    });
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString('utf8');
+    });
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      reject({
+        code: 'generate_failed',
+        message: `無法啟動產生程序：${err.message}`,
+      } satisfies GenerateFishAnimationFailure);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code === 0) {
+        resolve({ stdout, stderr });
+        return;
+      }
+      reject({
+        code: 'generate_failed',
+        message: `產生失敗（exit ${code}）：${(stderr || stdout).trim().slice(0, 800) || '未知錯誤'}`,
+      } satisfies GenerateFishAnimationFailure);
+    });
+  });
 }
 
 /**
- * Resolve (generate) a single-resolution Aseprite atlas for a catch species.
- * Product path uses prebuilt lab atlases at the configured resolution only
- * (default 96×48) — does not emit 32/48/64 variants.
+ * On-demand generate a single-resolution Aseprite atlas for a catch species.
+ * Writes catch-scoped files under `.generated/atlases/<catchId>/` and returns
+ * PNG/JSON payloads for the client to persist locally.
  */
-export function generateFishAnimation(
+export async function generateFishAnimation(
   input: GenerateFishAnimationInput
-): GenerateFishAnimationResult {
+): Promise<GenerateFishAnimationResult> {
   const catchId = typeof input.catchId === 'string' ? input.catchId.trim() : '';
   const species = typeof input.species === 'string' ? input.species.trim() : '';
 
@@ -152,44 +223,95 @@ export function generateFishAnimation(
     } satisfies GenerateFishAnimationFailure;
   }
 
-  const resolved = resolveSpeciesSample(species);
-  if (!resolved) {
-    throw {
-      code: 'unsupported_species',
-      message:
-        '目前可加入魚缸的動畫魚種：bass / trout / snakehead（黑鱸、虹鱒、雷魚）。請確認紀錄上的魚種名稱。',
-    } satisfies GenerateFishAnimationFailure;
-  }
-
   const configured = getFishAtlasResolution();
-  const requested = input.resolution ? parseFishAtlasResolution(input.resolution) : configured;
-
-  if (input.resolution && !requested) {
+  if (input.resolution && !parseFishAtlasResolution(input.resolution)) {
     throw {
       code: 'unsupported_resolution',
       message: `不支援的解析度「${input.resolution}」。可用：32x16、48x24、64x32、96x48。`,
     } satisfies GenerateFishAnimationFailure;
   }
-
-  // Product generation always uses project config (default 96×48), ignoring multi-res.
-  const resolution = configured ?? requested ?? DEFAULT_FISH_ATLAS_RESOLUTION;
+  const resolution = configured ?? DEFAULT_FISH_ATLAS_RESOLUTION;
   const { frameWidth, frameHeight } = parseResolutionSize(resolution);
-  const dir = `fish-atlases/${resolved.sampleId}/${resolution}`;
+  const target = resolveSpeciesTarget(species);
+  const generator = getFishAtlasGeneratorMode();
+
+  if (generator === 'lab' && !process.env.XAI_API_KEY?.trim()) {
+    throw {
+      code: 'missing_api_key',
+      message:
+        '伺服器未設定 XAI_API_KEY，無法以 lab 模式產生魚動畫（可設 FISH_ATLAS_GENERATOR=procedural 做本機測試）。',
+    } satisfies GenerateFishAnimationFailure;
+  }
+
+  const outDir = path.join(generatedAtlasRoot(), catchId);
+  await fs.mkdir(outDir, { recursive: true });
+
+  const script = path.join(repoRoot(), 'scripts', 'generate-fish-atlas-on-demand.py');
+  const timeoutMs = generator === 'procedural' ? 60_000 : 20 * 60_000;
+
+  await runProcess(
+    process.env.FISH_ATLAS_PYTHON?.trim() || 'python3',
+    [
+      script,
+      '--species',
+      target.speciesArg,
+      '--sample-id',
+      target.sampleId,
+      '--resolution',
+      resolution,
+      '--out-dir',
+      outDir,
+      '--mode',
+      generator,
+    ],
+    {
+      cwd: repoRoot(),
+      env: {
+        ...process.env,
+        FISH_ATLAS_RESOLUTION: resolution,
+        FISH_ATLAS_GENERATOR: generator,
+      },
+      timeoutMs,
+    }
+  );
+
+  const pngPath = path.join(outDir, 'fish.png');
+  const jsonPath = path.join(outDir, 'fish.json');
+  let pngBuf: Buffer;
+  let jsonText: string;
+  try {
+    pngBuf = await fs.readFile(pngPath);
+    jsonText = await fs.readFile(jsonPath, 'utf8');
+  } catch {
+    throw {
+      code: 'generate_failed',
+      message: '產生程序結束但找不到 fish.png / fish.json。',
+    } satisfies GenerateFishAnimationFailure;
+  }
+
+  let sheetJson: AsepriteJson;
+  try {
+    sheetJson = JSON.parse(jsonText) as AsepriteJson;
+  } catch {
+    throw {
+      code: 'generate_failed',
+      message: '產生的 fish.json 無法解析。',
+    } satisfies GenerateFishAnimationFailure;
+  }
 
   return {
     catchId,
     species,
-    sampleId: resolved.sampleId,
+    sampleId: target.sampleId,
     resolution,
-    frameWidth,
-    frameHeight,
+    frameWidth: sheetJson.meta.frameWidth ?? frameWidth,
+    frameHeight: sheetJson.meta.frameHeight ?? frameHeight,
     status: 'ready',
-    cached: true,
-    matchedAliases: resolved.matchedAliases,
-    atlas: {
-      dir,
-      png: `${dir}/fish.png`,
-      json: `${dir}/fish.json`,
-    },
+    cached: false,
+    generator,
+    matchedAliases: target.matchedAliases,
+    pngBase64: pngBuf.toString('base64'),
+    sheetJson,
+    serverAtlasDir: outDir,
   };
 }

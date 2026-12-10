@@ -1,38 +1,9 @@
-import type { FishAtlasResolutionId, FishAtlasSampleId } from '@/config/fish-atlas';
-import {
-  DEFAULT_FISH_ATLAS_RESOLUTION,
-  getFishAtlasResolution,
-  parseResolutionSize,
-} from '@/config/fish-atlas';
-import { parseAsepriteJson } from '@/lib/aseprite';
+import type { FishAtlasResolutionId } from '@/config/fish-atlas';
+import { getFishAtlasResolution } from '@/config/fish-atlas';
+import { readPersistedAtlasJson } from '@/data/aquarium-atlases';
 import type { AquariumResident } from '@/data/types';
-import type { AsepriteJson, AsepriteSheet, LoopMode } from '@/types/aseprite';
-
-/** Paths relative to `src/assets/` for an already-generated atlas. */
-export type AtlasAssetPaths = {
-  /** e.g. `fish-atlases/bass-ai/96x48` */
-  dir: string;
-  /** e.g. `fish-atlases/bass-ai/96x48/fish.png` */
-  png: string;
-  /** e.g. `fish-atlases/bass-ai/96x48/fish.json` */
-  json: string;
-};
-
-/**
- * Resolve on-disk / bundle paths for a generated atlas.
- * Aquarium playback loads these via Metro `require` — never re-calls generate.
- */
-export function atlasAssetPaths(
-  sampleId: FishAtlasSampleId,
-  resolutionId: FishAtlasResolutionId
-): AtlasAssetPaths {
-  const dir = `fish-atlases/${sampleId}/${resolutionId}`;
-  return {
-    dir,
-    png: `${dir}/fish.png`,
-    json: `${dir}/fish.json`,
-  };
-}
+import { parseAsepriteJson } from '@/lib/aseprite';
+import type { AsepriteSheet, LoopMode } from '@/types/aseprite';
 
 export type PoseTagId = 'idle1' | 'idle2' | 'swim1' | 'swim2' | 'turn1' | 'turn2';
 export type IdleVariantId = 'idle1' | 'idle2';
@@ -43,9 +14,10 @@ export type LabActionId = 'turn';
 
 export type FishAtlas = {
   id: string;
-  sampleId: FishAtlasSampleId;
+  sampleId: string;
   resolutionId: FishAtlasResolutionId;
-  source: number;
+  /** Local file URI (document directory) — not a Metro require id. */
+  sourceUri: string;
   sheet: AsepriteSheet;
   frameWidth: number;
   frameHeight: number;
@@ -62,76 +34,6 @@ export type PoseTagDef = {
 };
 
 export const SHARED_NEUTRAL_LOCAL_FRAME = 0;
-
-/**
- * Product catalog ships only the configured resolution (default 96×48).
- * Lab still keeps multi-res under experiments/ for playground use.
- */
-const atlasJsonBySample: Record<FishAtlasSampleId, AsepriteJson> = {
-  'bass-ai': require('../assets/fish-atlases/bass-ai/96x48/fish.json') as AsepriteJson,
-  'trout-ai': require('../assets/fish-atlases/trout-ai/96x48/fish.json') as AsepriteJson,
-  'snakehead-ai': require('../assets/fish-atlases/snakehead-ai/96x48/fish.json') as AsepriteJson,
-};
-
-const atlasPngBySample: Record<FishAtlasSampleId, number> = {
-  'bass-ai': require('../assets/fish-atlases/bass-ai/96x48/fish.png'),
-  'trout-ai': require('../assets/fish-atlases/trout-ai/96x48/fish.png'),
-  'snakehead-ai': require('../assets/fish-atlases/snakehead-ai/96x48/fish.png'),
-};
-
-function buildAtlas(sampleId: FishAtlasSampleId, resolutionId: FishAtlasResolutionId): FishAtlas {
-  const { frameWidth, frameHeight } = parseResolutionSize(resolutionId);
-  // Bundled product assets are 96×48 only; other config values still report size metadata.
-  const json = atlasJsonBySample[sampleId];
-  return {
-    id: `${sampleId}-${resolutionId}`,
-    sampleId,
-    resolutionId,
-    source: atlasPngBySample[sampleId],
-    sheet: parseAsepriteJson(json),
-    frameWidth: json.meta.frameWidth ?? frameWidth,
-    frameHeight: json.meta.frameHeight ?? frameHeight,
-  };
-}
-
-const PRODUCT_RESOLUTION = DEFAULT_FISH_ATLAS_RESOLUTION;
-
-const atlases: Record<FishAtlasSampleId, FishAtlas> = {
-  'bass-ai': buildAtlas('bass-ai', PRODUCT_RESOLUTION),
-  'trout-ai': buildAtlas('trout-ai', PRODUCT_RESOLUTION),
-  'snakehead-ai': buildAtlas('snakehead-ai', PRODUCT_RESOLUTION),
-};
-
-export function getProductAtlas(
-  sampleId: FishAtlasSampleId,
-  resolutionId: FishAtlasResolutionId = getFishAtlasResolution()
-): FishAtlas {
-  const base = atlases[sampleId];
-  if (!base) {
-    throw new Error(`No bundled atlas for sample ${sampleId}`);
-  }
-  if (resolutionId === base.resolutionId) {
-    return base;
-  }
-  // Product ships 96×48 only; still return that sheet when resolution metadata differs.
-  return { ...base, id: `${sampleId}-${resolutionId}`, resolutionId };
-}
-
-/**
- * Aquarium open path: load the resident's already-generated atlas from the
- * local catalog (`src/assets/fish-atlases/<sample>/<WxH>/fish.{png,json}`).
- * Does **not** hit `/api/generate-fish-animation`.
- */
-export function loadResidentAtlas(resident: Pick<AquariumResident, 'sampleId' | 'resolution'>): {
-  atlas: FishAtlas;
-  paths: AtlasAssetPaths;
-} {
-  const paths = atlasAssetPaths(resident.sampleId, resident.resolution);
-  return {
-    atlas: getProductAtlas(resident.sampleId, resident.resolution),
-    paths,
-  };
-}
 
 export const IDLE_TAGS: PoseTagDef[] = [
   {
@@ -242,4 +144,30 @@ export function aquariumFishScale(
     default:
       return 2.5;
   }
+}
+
+/**
+ * Aquarium open path: load the resident's already-generated atlas from
+ * document-directory file URIs. Does **not** hit `/api/generate-fish-animation`.
+ */
+export async function loadResidentAtlas(
+  resident: Pick<
+    AquariumResident,
+    'id' | 'sampleId' | 'resolution' | 'atlasPngUri' | 'atlasJsonUri'
+  >
+): Promise<FishAtlas> {
+  if (!resident.atlasPngUri || !resident.atlasJsonUri) {
+    throw new Error('此魚缸居民缺少已產生的 atlas 檔案路徑');
+  }
+  const json = await readPersistedAtlasJson(resident.atlasJsonUri);
+  const sheet = parseAsepriteJson(json);
+  return {
+    id: resident.id,
+    sampleId: resident.sampleId,
+    resolutionId: resident.resolution,
+    sourceUri: resident.atlasPngUri,
+    sheet,
+    frameWidth: sheet.frameWidth,
+    frameHeight: sheet.frameHeight,
+  };
 }

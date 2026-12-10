@@ -1,21 +1,21 @@
 /**
  * Shared fish atlas generation / playback resolution.
- * Product aquarium generates a single atlas size (default 96×48) — not every lab res.
+ * Product aquarium generates a single atlas size on demand (default 96×48).
  *
- * Env (either works; server prefers FISH_ATLAS_RESOLUTION):
+ * Env:
  *   FISH_ATLAS_RESOLUTION=96x48
  *   EXPO_PUBLIC_FISH_ATLAS_RESOLUTION=96x48
+ *   FISH_ATLAS_GENERATOR=lab|procedural  (server-only; default lab)
  */
 
 export const FISH_ATLAS_RESOLUTIONS = ['32x16', '48x24', '64x32', '96x48'] as const;
 
 export type FishAtlasResolutionId = (typeof FISH_ATLAS_RESOLUTIONS)[number];
 
-/** Default product atlas size — do not emit other resolutions unless config changes. */
+/** Default product atlas size — generate only this size unless config changes. */
 export const DEFAULT_FISH_ATLAS_RESOLUTION: FishAtlasResolutionId = '96x48';
 
-export const FISH_ATLAS_SAMPLES = ['bass-ai', 'trout-ai', 'snakehead-ai'] as const;
-export type FishAtlasSampleId = (typeof FISH_ATLAS_SAMPLES)[number];
+export type FishAtlasGeneratorMode = 'lab' | 'procedural';
 
 export function parseFishAtlasResolution(
   raw: string | undefined | null
@@ -47,6 +47,14 @@ export function getFishAtlasResolution(): FishAtlasResolutionId {
     parseFishAtlasResolution(fromPublic) ??
     DEFAULT_FISH_ATLAS_RESOLUTION
   );
+}
+
+export function getFishAtlasGeneratorMode(): FishAtlasGeneratorMode {
+  const raw =
+    typeof process !== 'undefined' && typeof process.env?.FISH_ATLAS_GENERATOR === 'string'
+      ? process.env.FISH_ATLAS_GENERATOR.trim().toLowerCase()
+      : '';
+  return raw === 'procedural' ? 'procedural' : 'lab';
 }
 
 export function parseResolutionSize(id: FishAtlasResolutionId): {

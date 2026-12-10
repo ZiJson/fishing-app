@@ -1,11 +1,11 @@
 import { EmptyState } from '@/components/empty-state';
 import { PrimaryButton } from '@/components/primary-button';
 import { getAquariumResidentByCatchId, insertAquariumResident } from '@/data/aquarium';
+import { persistGeneratedAtlas } from '@/data/aquarium-atlases';
 import { notifyAquariumChanged } from '@/data/aquarium-events';
 import { getCatchById } from '@/data/catches';
 import type { AquariumResident, CatchRecord } from '@/data/types';
 import {
-  FishAnimationError,
   fishAnimationStatusMessage,
   generateFishAnimationForCatch,
 } from '@/services/fishAnimation';
@@ -98,12 +98,19 @@ export default function EncyclopediaDetailScreen() {
         species: record.species,
       });
 
+      const files = await persistGeneratedAtlas(generated.catchId, {
+        pngBase64: generated.pngBase64,
+        sheetJson: generated.sheetJson,
+      });
+
       const created = await insertAquariumResident(db, {
         id: newResidentId(),
         catchId: generated.catchId,
         species: generated.species,
         sampleId: generated.sampleId,
         resolution: generated.resolution,
+        atlasPngUri: files.atlasPngUri,
+        atlasJsonUri: files.atlasJsonUri,
         createdAt: new Date().toISOString(),
       });
       setResident(created);
@@ -111,18 +118,14 @@ export default function EncyclopediaDetailScreen() {
 
       Alert.alert(
         '已加入魚缸',
-        `已產生 ${generated.resolution} 像素動畫（${generated.sampleId}）。`,
+        `已即時產生 ${generated.resolution} 動畫（${generated.generator} / ${generated.sampleId}）並存到本機。`,
         [
           { text: '查看魚缸', onPress: () => router.push('/') },
           { text: '繼續看紀錄', style: 'cancel' },
         ]
       );
     } catch (err) {
-      if (err instanceof FishAnimationError && err.code === 'unsupported_species') {
-        Alert.alert('尚不支援此魚種動畫', fishAnimationStatusMessage(err));
-      } else {
-        Alert.alert('無法加入魚缸', fishAnimationStatusMessage(err));
-      }
+      Alert.alert('無法加入魚缸', fishAnimationStatusMessage(err));
     } finally {
       setAdding(false);
     }
@@ -203,7 +206,8 @@ export default function EncyclopediaDetailScreen() {
               />
             ) : (
               <Text style={{ fontSize: 13, color: colors.secondaryLabel, lineHeight: 18 }}>
-                會依魚種向後端產生像素動畫（預設解析度見 FISH_ATLAS_RESOLUTION），再放進魚缸。
+                按下後會向後端即時產生 Aseprite 動畫（FISH_ATLAS_RESOLUTION，預設
+                96×48），存到本機後再放進魚缸；打開魚缸只載入已產生的檔案。
               </Text>
             )}
           </View>

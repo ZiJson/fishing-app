@@ -18,8 +18,11 @@ export type AsepritePlayerHandle = {
 };
 
 type Props = {
-  /** require(...) module id for fish.png — single atlas, never swapped on tag change. */
-  source: number;
+  /**
+   * Atlas PNG — local file URI `{ uri }` from on-demand generation, or a
+   * Metro module id. Single atlas, never swapped on tag change.
+   */
+  source: number | string | { uri: string };
   sheet: AsepriteSheet;
   tag: string;
   playing?: boolean;

@@ -3,12 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   actionTag,
   getTagDef,
-  loadResidentAtlas,
   pickRandomIdleTag,
   pickRandomSwimTag,
   pickRandomTurnTag,
   SHARED_NEUTRAL_LOCAL_FRAME,
   stanceTag,
+  type FishAtlas,
   type IdleVariantId,
   type LabActionId,
   type LabStanceId,
@@ -16,12 +16,11 @@ import {
   type SwimVariantId,
   type TurnVariantId,
 } from '@/data/fish-atlas-catalog';
-import type { FishAtlasResolutionId, FishAtlasSampleId } from '@/config/fish-atlas';
 import type { FishFacing } from '@/types/aseprite';
 
 type Options = {
-  sampleId: FishAtlasSampleId;
-  resolutionId: FishAtlasResolutionId;
+  /** Already-loaded atlas from document-directory files (never generate here). */
+  atlas: FishAtlas;
   tankW: number;
   tankH: number;
   scale: number;
@@ -67,16 +66,13 @@ function fpsForMotion(opts: {
  * Autonomous aquarium brain using Aseprite tags (ported from pixel-fish lab).
  */
 export function useSwimmingFish({
-  sampleId,
-  resolutionId,
+  atlas,
   tankW,
   tankH,
   scale,
   index = 0,
   enabled = true,
 }: Options) {
-  // Load cached atlas only — never POST /api/generate-fish-animation here.
-  const { atlas } = loadResidentAtlas({ sampleId, resolution: resolutionId });
   const fishW = atlas.frameWidth * scale;
   const fishH = atlas.frameHeight * scale;
 

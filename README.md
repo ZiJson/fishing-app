@@ -36,8 +36,9 @@ Missing key, network errors, or unclear photos fall back to manual species entry
 | `API_AUTH_TOKEN`             | **Server only** (`.env`, never `EXPO_PUBLIC_`) | Bearer secret checked by `src/app/+middleware.ts` for all `/api/*`                                                 |
 | `EXPO_PUBLIC_API_AUTH_TOKEN` | Client                                         | Must match `API_AUTH_TOKEN`; sent as `Authorization: Bearer …`                                                     |
 | `EXPO_PUBLIC_API_URL`        | Client                                         | Absolute base URL for native/device (e.g. `http://192.168.1.10:8081`). Optional on web / when relative fetch works |
-| `FISH_ATLAS_RESOLUTION`      | Server                                         | Backend fish atlas generation size (default `96x48`). Single size — not all lab resolutions                      |
-| `EXPO_PUBLIC_FISH_ATLAS_RESOLUTION` | Client                                  | Same key for client playback/catalog (default `96x48`)                                                           |
+| `FISH_ATLAS_RESOLUTION`      | Server                                         | On-demand atlas generation size (default `96x48`). Single size only                                              |
+| `EXPO_PUBLIC_FISH_ATLAS_RESOLUTION` | Client                                  | Client scale defaults (default `96x48`)                                                                          |
+| `FISH_ATLAS_GENERATOR`       | Server                                         | `lab` (default, xAI + lab Python) or `procedural` (fast synthetic atlas for local tests)                         |
 
 ```sh
 cp .env.example .env
@@ -109,19 +110,21 @@ To serve an **exported** production bundle locally for testing: `npx expo export
 6. **儲存到圖鑑** → detail / **圖鑑** list.
 7. Open a catch detail → **加入魚缸** → `POST /api/generate-fish-animation` → fish swims on **魚缸** tab (Aseprite atlas + custom player).
 
-### Fish animation API
+### Fish animation API (on-demand)
 
 | Item | Value |
 | --- | --- |
-| App route | `POST /api/generate-fish-animation` |
-| Body | `{ "catchId": string, "species": string, "resolution"?: "96x48" }` |
-| Success | `{ catchId, species, sampleId, resolution, frameWidth, frameHeight, status: "ready", cached, matchedAliases, atlas: { dir, png, json } }` — aquarium later loads `src/assets/<atlas.png|json>` only (no re-generate) |
-| Config | `FISH_ATLAS_RESOLUTION` / `EXPO_PUBLIC_FISH_ATLAS_RESOLUTION` (default `96x48`) |
-| Supported samples | `bass-ai`, `trout-ai`, `snakehead-ai` (species aliases: 黑鱸 / 虹鱒 / 雷魚 …) |
+| Generate | `POST /api/generate-fish-animation` — **only** from 圖鑑 **加入魚缸** |
+| Body | `{ "catchId": string, "species": string }` |
+| Success | `{ …, pngBase64, sheetJson, generator, cached: false }` |
+| Persist | Client writes `document/aquarium-atlases/<catchId>/fish.{png,json}` + SQLite URIs |
+| Aquarium load | Reads those file URIs via `loadResidentAtlas` — **no** generate call |
+| Optional GET | `GET /api/fish-atlas?catchId=…&file=json\|png` (server `.generated/atlases/<catchId>/`) |
+| Config | `FISH_ATLAS_RESOLUTION` (default `96x48`), `FISH_ATLAS_GENERATOR` (`lab` \| `procedural`) |
 
 ## Stack notes
 
-- Data: `src/data/` (`db.ts`, `catches.ts`, `aquarium.ts`, `catch-photos.ts`)
+- Data: `src/data/` (`db.ts`, `catches.ts`, `aquarium.ts`, `aquarium-atlases.ts`, `catch-photos.ts`)
 - Species ID: client `src/services/speciesId.ts` → server `POST /api/identify-species` → Grok
 - Aquarium: `src/components/aquarium/*` + `src/hooks/use-swimming-fish.ts` (Aseprite player from pixel-fish lab)
-- Atlases: `src/assets/fish-atlases/<sample>/96x48/{fish.png,fish.json}`
+- On-demand generator: `scripts/generate-fish-atlas-on-demand.py` (lab or procedural)

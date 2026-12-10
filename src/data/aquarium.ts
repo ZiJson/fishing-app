@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { AquariumResident, NewAquariumResidentInput } from '@/data/types';
-import type { FishAtlasResolutionId, FishAtlasSampleId } from '@/config/fish-atlas';
+import type { FishAtlasResolutionId } from '@/config/fish-atlas';
 
 type AquariumRow = {
   id: string;
@@ -9,6 +9,8 @@ type AquariumRow = {
   species: string;
   sample_id: string;
   resolution: string;
+  atlas_png_uri: string;
+  atlas_json_uri: string;
   created_at: string;
 };
 
@@ -17,19 +19,23 @@ function mapRow(row: AquariumRow): AquariumResident {
     id: row.id,
     catchId: row.catch_id,
     species: row.species,
-    sampleId: row.sample_id as FishAtlasSampleId,
+    sampleId: row.sample_id,
     resolution: row.resolution as FishAtlasResolutionId,
+    atlasPngUri: row.atlas_png_uri,
+    atlasJsonUri: row.atlas_json_uri,
     createdAt: row.created_at,
   };
 }
 
+const SELECT_COLS = `id, catch_id, species, sample_id, resolution, atlas_png_uri, atlas_json_uri, created_at`;
+
 export async function listAquariumResidents(db: SQLiteDatabase): Promise<AquariumResident[]> {
   const rows = await db.getAllAsync<AquariumRow>(
-    `SELECT id, catch_id, species, sample_id, resolution, created_at
+    `SELECT ${SELECT_COLS}
      FROM aquarium_residents
      ORDER BY created_at DESC`
   );
-  return rows.map(mapRow);
+  return rows.map(mapRow).filter((r) => r.atlasPngUri && r.atlasJsonUri);
 }
 
 export async function getAquariumResidentByCatchId(
@@ -37,7 +43,7 @@ export async function getAquariumResidentByCatchId(
   catchId: string
 ): Promise<AquariumResident | null> {
   const row = await db.getFirstAsync<AquariumRow>(
-    `SELECT id, catch_id, species, sample_id, resolution, created_at
+    `SELECT ${SELECT_COLS}
      FROM aquarium_residents
      WHERE catch_id = ?`,
     catchId
@@ -50,13 +56,16 @@ export async function insertAquariumResident(
   input: NewAquariumResidentInput
 ): Promise<AquariumResident> {
   await db.runAsync(
-    `INSERT INTO aquarium_residents (id, catch_id, species, sample_id, resolution, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO aquarium_residents
+      (id, catch_id, species, sample_id, resolution, atlas_png_uri, atlas_json_uri, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     input.id,
     input.catchId,
     input.species.trim(),
     input.sampleId,
     input.resolution,
+    input.atlasPngUri,
+    input.atlasJsonUri,
     input.createdAt
   );
 

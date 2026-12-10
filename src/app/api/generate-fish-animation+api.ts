@@ -18,11 +18,15 @@ function failureStatus(code: GenerateFishAnimationFailure['code']): number {
   switch (code) {
     case 'bad_request':
       return 400;
-    case 'unsupported_species':
     case 'unsupported_resolution':
       return 422;
+    case 'missing_api_key':
+      return 503;
+    case 'timeout':
+      return 504;
+    case 'generate_failed':
     default:
-      return 500;
+      return 502;
   }
 }
 
@@ -34,9 +38,9 @@ export function OPTIONS() {
  * POST /api/generate-fish-animation
  * Body: { catchId: string, species: string, resolution?: string }
  *
- * Resolves the catch species to a product Aseprite atlas at the project
- * configured resolution (FISH_ATLAS_RESOLUTION, default 96x48). Does not
- * generate every lab resolution.
+ * On-demand: runs the atlas generator (lab AI or procedural) at FISH_ATLAS_RESOLUTION
+ * (default 96x48), writes `.generated/atlases/<catchId>/`, returns PNG+JSON for the
+ * client to persist. Aquarium later loads those persisted files — never this POST.
  */
 export async function POST(request: Request) {
   let body: { catchId?: unknown; species?: unknown; resolution?: unknown };
@@ -57,7 +61,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = generateFishAnimation({
+    const result = await generateFishAnimation({
       catchId: typeof body.catchId === 'string' ? body.catchId : '',
       species: typeof body.species === 'string' ? body.species : '',
       resolution: typeof body.resolution === 'string' ? body.resolution : undefined,
@@ -70,7 +74,7 @@ export async function POST(request: Request) {
     console.error('generate-fish-animation error:', err);
     return jsonResponse(
       {
-        code: 'bad_request',
+        code: 'generate_failed',
         message: '伺服器內部錯誤。',
       } satisfies GenerateFishAnimationFailure,
       500

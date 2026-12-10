@@ -1,24 +1,23 @@
-import type { FishAtlasResolutionId, FishAtlasSampleId } from '@/config/fish-atlas';
+import type { FishAtlasResolutionId } from '@/config/fish-atlas';
 import { getApiAuthToken, getApiBaseUrl, type ApiErrorBody } from '@/lib/api';
+import type { AsepriteJson } from '@/types/aseprite';
 
 const GENERATE_PATH = '/api/generate-fish-animation';
 
 export type FishAnimationResult = {
   catchId: string;
   species: string;
-  sampleId: FishAtlasSampleId;
+  sampleId: string;
   resolution: FishAtlasResolutionId;
   frameWidth: number;
   frameHeight: number;
   status: 'ready';
-  cached: boolean;
+  cached: false;
+  generator: 'lab' | 'procedural';
   matchedAliases: string[];
-  /** Paths under `src/assets/` — aquarium loads these; does not re-generate. */
-  atlas: {
-    dir: string;
-    png: string;
-    json: string;
-  };
+  pngBase64: string;
+  sheetJson: AsepriteJson;
+  serverAtlasDir: string;
 };
 
 export type FishAnimationErrorCode =
@@ -26,8 +25,10 @@ export type FishAnimationErrorCode =
   | 'unauthorized'
   | 'network'
   | 'bad_request'
-  | 'unsupported_species'
   | 'unsupported_resolution'
+  | 'missing_api_key'
+  | 'generate_failed'
+  | 'timeout'
   | 'api'
   | 'parse';
 
@@ -51,18 +52,22 @@ function mapServerError(status: number, body: ApiErrorBody): FishAnimationError 
   switch (body.code) {
     case 'bad_request':
       return new FishAnimationError('bad_request', message);
-    case 'unsupported_species':
-      return new FishAnimationError('unsupported_species', message);
     case 'unsupported_resolution':
       return new FishAnimationError('unsupported_resolution', message);
+    case 'missing_api_key':
+      return new FishAnimationError('missing_api_key', message);
+    case 'timeout':
+      return new FishAnimationError('timeout', message);
+    case 'generate_failed':
+      return new FishAnimationError('generate_failed', message);
     default:
       return new FishAnimationError('api', message);
   }
 }
 
 /**
- * Ask the backend to generate (resolve) a pixel fish animation for a catch species,
- * then the client persists an aquarium resident locally.
+ * Ask the backend to generate an Aseprite atlas on demand for this catch's species.
+ * Caller must persist pngBase64 + sheetJson to FileSystem before aquarium playback.
  */
 export async function generateFishAnimationForCatch(
   input: { catchId: string; species: string },
@@ -116,7 +121,7 @@ export async function generateFishAnimationForCatch(
   }
 
   const result = payload as FishAnimationResult;
-  if (!result.sampleId || !result.resolution || !result.catchId) {
+  if (!result.sampleId || !result.resolution || !result.pngBase64 || !result.sheetJson) {
     throw new FishAnimationError('parse', '動畫結果格式無法解析。');
   }
 
@@ -132,7 +137,11 @@ export function fishAnimationStatusMessage(error: unknown): string {
         return 'API 授權失敗，請檢查 API_AUTH_TOKEN。';
       case 'network':
         return '無法連線動畫伺服器，請稍後再試。';
-      case 'unsupported_species':
+      case 'missing_api_key':
+        return error.message;
+      case 'timeout':
+        return '產生魚動畫逾時，請稍後再試。';
+      case 'generate_failed':
       case 'unsupported_resolution':
       case 'bad_request':
         return error.message;
