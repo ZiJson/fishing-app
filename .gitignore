@@ -33,6 +33,9 @@ yarn-error.*
 .env
 .env*.local
 
+# On-demand generated fish atlases (server-side cache from 「加入魚缸」)
+.generated/
+
 # typescript
 *.tsbuildinfo
 
