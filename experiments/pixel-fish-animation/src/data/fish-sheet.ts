@@ -20,15 +20,15 @@ import type {
  * Aseprite atlas catalog — one fish.png + fish.json per sample/resolution.
  *
  * Layout (meta.frameTags / pack-aseprite-atlas.py):
- *   idle1  frames 0–3   (4, mouth closed)
- *   idle2  frames 4–9   (6, mouth open-close)
- *   idle3  frames 10–13 (4, fin flick closed)
- *   swim1  frames 14–19 (6, cruise)
- *   swim2  frames 20–25 (6, deep wag)
- *   turn1  frames 26–30 (5, standard)
- *   turn2  frames 31–35 (5, banked)
+ *   idle1  frames 0–3   (4, mouth closed micro-motion)
+ *   idle2  frames 4–9   (6, stay-in-place idle with mouth cycle)
+ *   swim1  frames 10–15 (6, small cruise)
+ *   swim2  frames 16–21 (6, deep wag)
+ *   turn1  frames 22–26 (5, standard)
+ *   turn2  frames 27–31 (5, banked)
  *
- * Local frame 0 of every tag = shared neutral rest for handoffs.
+ * Local frame 0 of every tag = shared neutral rest (copy of base.png).
+ * idle3 removed from generator + catalog.
  * Read tags in fish.json → meta.frameTags (no code dig required).
  * Written by generate-ai-fish-sheets.py (or optional pack-aseprite from AI raw).
  * Per-action *-sheet.png are not used at runtime and are not kept in assets.
@@ -198,18 +198,9 @@ export const IDLE_TAGS: PoseTagDef[] = [
     id: 'idle2',
     action: 'idle',
     name: 'Idle 2',
-    label: 'Mouth',
+    label: 'Mouth cycle',
     kind: 'stance',
     mouth: 'open-close',
-    loopMode: 'loop',
-  },
-  {
-    id: 'idle3',
-    action: 'idle',
-    name: 'Idle 3',
-    label: 'Fins',
-    kind: 'stance',
-    mouth: 'closed',
     loopMode: 'loop',
   },
 ];
@@ -219,7 +210,7 @@ export const SWIM_TAGS: PoseTagDef[] = [
     id: 'swim1',
     action: 'swim',
     name: 'Swim 1',
-    label: 'Cruise',
+    label: 'Small cruise',
     kind: 'stance',
     loopMode: 'loop',
   },

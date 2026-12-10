@@ -65,7 +65,7 @@ function fpsForMotion(opts: {
 }
 
 /**
- * Autonomous aquarium brain using Aseprite tags (idle1/2/3, swim1/2, turn1/2).
+ * Autonomous aquarium brain using Aseprite tags (idle1/2, swim1/2, turn1/2).
  * Frame playback is owned by AsepritePlayer; this hook returns tag + motion state.
  */
 export function useAquariumFish({

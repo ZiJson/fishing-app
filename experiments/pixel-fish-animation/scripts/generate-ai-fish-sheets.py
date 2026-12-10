@@ -5,8 +5,12 @@ Primary output under assets/<sample-id>/<W>x<H>/:
   fish.png   — single horizontal atlas
   fish.json  — Aseprite hash export with meta.frameTags
 
-Tags (left→right): idle1 idle2 idle3 swim1 swim2 turn1 turn2
-Local frame 0 of every tag = shared neutral rest for handoffs.
+Tags (left→right): idle1 idle2 swim1 swim2 turn1 turn2
+Local frame 0 of every tag = shared neutral rest (copy of base.png).
+idle/swim last frames that return to rest also copy base.png (no AI edit).
+
+Pose prompts use short IDENTITY + TAG LAW + DELTA + MUST KEEP/NOT structure.
+Magenta #FF00FF chroma prompts + chroma_key post-process are required.
 
 Raw intermediates stay in scripts/_ai_<sample-id>_raw/ (pose frames gitignored).
 base.png in that raw dir is retained after a successful run (never unlinked/cleaned).
@@ -30,6 +34,7 @@ import shutil
 import sys
 import time
 import urllib.request
+from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 
@@ -42,11 +47,11 @@ MODEL = "grok-imagine-image-2.0"
 RESOLUTIONS = [(32, 16), (48, 24), (64, 32), (96, 48)]
 
 # --- Pose tags (must match fish.json meta.frameTags / TS catalog) ---
+# idle3 removed — atlas is idle1, idle2, swim1, swim2, turn1, turn2 only.
 ATLAS_TAGS: list[dict] = [
-    {"id": "idle1", "frames": 4, "mouth": "closed", "label": "closed fins", "duration": 125},
-    {"id": "idle2", "frames": 6, "mouth": "open-close", "label": "mouth open-close", "duration": 125},
-    {"id": "idle3", "frames": 4, "mouth": "closed", "label": "fin flick closed", "duration": 125},
-    {"id": "swim1", "frames": 6, "label": "cruise S-curve", "duration": 100},
+    {"id": "idle1", "frames": 4, "mouth": "closed", "label": "closed mouth micro-motion", "duration": 125},
+    {"id": "idle2", "frames": 6, "mouth": "open-close", "label": "idle with mouth cycle", "duration": 125},
+    {"id": "swim1", "frames": 6, "label": "small cruise S-curve", "duration": 100},
     {"id": "swim2", "frames": 6, "label": "deep / aggressive wag", "duration": 83},
     {"id": "turn1", "frames": 5, "label": "standard SE→front→SW", "duration": 120},
     {"id": "turn2", "frames": 5, "label": "banked / tight roll", "duration": 110},
@@ -54,7 +59,7 @@ ATLAS_TAGS: list[dict] = [
 IDLE_VARIANTS = [t for t in ATLAS_TAGS if t["id"].startswith("idle")]
 SWIM_VARIANTS = [t for t in ATLAS_TAGS if t["id"].startswith("swim")]
 TURN_VARIANTS = [t for t in ATLAS_TAGS if t["id"].startswith("turn")]
-ATLAS_FRAME_COUNT = sum(t["frames"] for t in ATLAS_TAGS)  # 36
+ATLAS_FRAME_COUNT = sum(t["frames"] for t in ATLAS_TAGS)  # 32
 IDLE_SHEET_FRAMES = sum(v["frames"] for v in IDLE_VARIANTS)
 SWIM_SHEET_FRAMES = sum(v["frames"] for v in SWIM_VARIANTS)
 TURN_SHEET_FRAMES = sum(v["frames"] for v in TURN_VARIANTS)
@@ -64,16 +69,80 @@ CHROMA = (255, 0, 255)
 # Key via edge flood-fill so rose/coral body paint is not punched out.
 CHROMA_TOL = 48
 CHROMA_G_MAX = 72
-NO_TEXT = (
-    " Absolutely no text, letters, numbers, captions, labels, watermarks, or UI "
-    "anywhere in the image. Only the fish sprite on solid pure magenta #FF00FF."
+MUST_KEEP = (
+    "same fish identity, same scale/crop, solid pure magenta #FF00FF background, "
+    "pixel-art, 1px outline, no text"
 )
-# Appended to every idle/swim frame so tags never flip mid-loop.
-FACE_RIGHT_LOCK = (
-    " ORIENTATION LOCK: full side view facing RIGHT only — head and snout on the "
-    "RIGHT side of the frame, tail on the LEFT. Do NOT mirror, flip, face left, "
-    "or show a frontal/three-quarter turn. Keep the same facing as the reference."
+MUST_NOT_COMMON = (
+    "photorealism; extra fish; watermark; UI text; changing species colors; holes in body"
 )
+
+TAG_LAWS: dict[str, str] = {
+    "idle1": (
+        "TAG LAW idle1: Stay in place. Mouth CLOSED on EVERY frame. Alive micro-motion only "
+        "(soft dorsal/pectoral/breathing). No jaw open, no swim S-curve, no turn, no travel."
+    ),
+    "idle2": (
+        "TAG LAW idle2: Stay-in-place idle with a mouth open-close cycle. Soft living "
+        "micro-motion OK (fins/breathing). Not swim wag, not turn. Mouth must clearly open "
+        "and close across frames."
+    ),
+    "swim1": (
+        "TAG LAW swim1: Gentle cruise. Mild caudal + soft S-curve. Facing RIGHT. Mouth closed. "
+        "Amplitude SMALL — not deep wag."
+    ),
+    "swim2": (
+        "TAG LAW swim2: Aggressive deep wag. Strong caudal extremes + pronounced S. "
+        "Facing RIGHT. Clearly LARGER motion than swim1. Mouth closed."
+    ),
+    "turn1": (
+        "TAG LAW turn1: Standard yaw turn. Path: RIGHT side → SE 3/4 → FRONT → SW 3/4 → "
+        "LEFT exit rest. Small bank only. Not a rolled/banked spin."
+    ),
+    "turn2": (
+        "TAG LAW turn2: Banked/tight roll turn. Same facing milestones as turn1 but HEAVY "
+        "dorsal lean / tilt. Must look different from turn1."
+    ),
+}
+
+TAG_MUST_NOT: dict[str, str] = {
+    "idle1": "open mouth; jaw drop; swim S-curve; travel; turn; extreme fin pose",
+    "idle2": "swim wag; turn; travel; extreme body S-curve",
+    "swim1": "extreme caudal; deep wag; open mouth wide; turn; travel out of place",
+    "swim2": "tiny cruise-only motion; open mouth wide; turn",
+    "turn1": "heavy roll/bank; spin; open mouth; leaving the SE→front→SW path",
+    "turn2": "flat yaw-only turn identical to turn1; open mouth",
+}
+
+IDENTITY_CARDS: dict[str, str] = {
+    "largemouth bass": (
+        "IDENTITY: same largemouth bass as reference — olive back, cream belly, dark lateral "
+        "blotches, oversized jaw. Facing RIGHT unless this is a turn mid/end frame. "
+        "Magenta #FF00FF BG."
+    ),
+    "rainbow trout": (
+        "IDENTITY: same rainbow trout as reference — silvery-olive body, rose/coral lateral "
+        "stripe (not #FF00FF), dark spots, forked tail. Facing RIGHT unless turn mid/end. "
+        "Magenta #FF00FF BG."
+    ),
+    "reef shark": (
+        "IDENTITY: same grey reef shark as reference — grey dorsal, white belly, pointed snout, "
+        "tall dorsal, crescent caudal. Facing RIGHT unless turn mid/end. Magenta #FF00FF BG."
+    ),
+}
+
+
+@dataclass(frozen=True)
+class PoseFrame:
+    """One atlas frame: copy base or edit with a short TAG-LAW prompt."""
+
+    name: str
+    tag: str
+    local_i: int
+    mode: str  # "copy_base" | "edit"
+    delta: str
+    ref: str  # "base" | "prev" — edit source image
+
 
 SPECIES_PRESETS: dict[str, tuple[str, str, str]] = {
     "bass": (
@@ -375,12 +444,27 @@ def generic_base_style(species_name: str, extra: str | None) -> str:
     )
 
 
-def neutral_desc(fish: str) -> str:
+def identity_card(fish: str) -> str:
+    key = fish.strip().lower()
+    if key in IDENTITY_CARDS:
+        return IDENTITY_CARDS[key]
     return (
-        f"NEUTRAL REST POSE for {fish}: FULL SIDE VIEW facing RIGHT, body level, "
-        "spine straight (no S-curve), caudal fin centered/relaxed, pectoral and dorsal "
-        "fins relaxed, mouth closed, same crop scale and pixel-art identity. Shared "
-        "default frame for clip handoffs."
+        f"IDENTITY: same {fish} as reference. Facing RIGHT unless this is a turn mid/end "
+        "frame. Magenta #FF00FF BG."
+    )
+
+
+def build_edit_prompt(fish: str, frame: PoseFrame) -> str:
+    """Short IDENTITY + TAG LAW + DELTA + MUST KEEP/NOT edit prompt."""
+    tag_n = next(t["frames"] for t in ATLAS_TAGS if t["id"] == frame.tag)
+    extra = TAG_MUST_NOT.get(frame.tag, "")
+    must_not = f"{MUST_NOT_COMMON}; {extra}" if extra else MUST_NOT_COMMON
+    return (
+        f"{identity_card(fish)}\n\n"
+        f"{TAG_LAWS[frame.tag]}\n\n"
+        f"This frame ({frame.tag}_{frame.local_i}/{tag_n}): {frame.delta}\n"
+        f"Keep: {MUST_KEEP}.\n"
+        f"Must not: {must_not}."
     )
 
 
@@ -462,8 +546,8 @@ def write_aseprite_atlas(
         "frameKeys": frame_keys,
         "layers": [{"name": "fish", "opacity": 255, "blendMode": "normal"}],
         "sliceNotes": (
-            "One horizontal atlas. Tag local frame 0 = shared neutral rest. "
-            "Tags: idle1/2/3, swim1/2, turn1/2. Open fish.json → meta.frameTags."
+            "One horizontal atlas. Tag local frame 0 = copy of base.png neutral rest. "
+            "Tags: idle1/2, swim1/2, turn1/2 (no idle3). Open fish.json → meta.frameTags."
         ),
         "sampleId": sample_id,
         "species": species_name,
@@ -480,261 +564,216 @@ def write_aseprite_atlas(
     print(f"  wrote {json_path.relative_to(ROOT)} tags={[t['name'] for t in tags_meta]}")
 
 
-def pose_jobs(fish: str) -> list[tuple[str, str]]:
-    """Ordered (name, prompt) for all frames across all action variants."""
-    n = neutral_desc(fish)
-    jobs: list[tuple[str, str]] = []
-
-    # --- idle1 (4) closed ---
-    jobs.append(("idle1_0", f"Edit into MASTER {n} Magenta #FF00FF background." + NO_TEXT))
-    jobs.append(
-        (
+def pose_plan(fish: str) -> list[PoseFrame]:
+    """Ordered pose frames. Anchor / return-to-rest frames copy base.png (no AI edit)."""
+    _ = fish  # species identity is applied in build_edit_prompt
+    frames: list[PoseFrame] = [
+        # --- idle1 (4): closed mouth, alive micro-motion ---
+        PoseFrame("idle1_0", "idle1", 0, "copy_base", "= base (mouth CLOSED, neutral)", "base"),
+        PoseFrame(
             "idle1_1",
-            f"Idle1 variant of {fish}: facing RIGHT, slight dorsal lift, mouth CLOSED, "
-            "near-neutral. Magenta #FF00FF." + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
+            "idle1",
+            1,
+            "edit",
+            "Dorsal fin lifts 1–2px; mouth stays CLOSED; stay in place.",
+            "base",
+        ),
+        PoseFrame(
             "idle1_2",
-            f"Idle1 variant of {fish}: facing RIGHT, pectoral tip down, mouth CLOSED. "
-            "Magenta #FF00FF." + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
-            "idle1_3",
-            f"Idle1 variant of {fish}: facing RIGHT, settle toward neutral, mouth CLOSED. "
-            "Magenta #FF00FF." + NO_TEXT,
-        )
-    )
-
-    # --- idle2 (6) open-close ---
-    jobs.append(
-        ("idle2_0", f"CRITICAL: idle2 start MUST MATCH master neutral. {n} Magenta #FF00FF." + NO_TEXT)
-    )
-    jobs.append(
-        (
+            "idle1",
+            2,
+            "edit",
+            "Pectoral tip slightly down / gill cover micro-move; mouth CLOSED; stay in place.",
+            "base",
+        ),
+        PoseFrame("idle1_3", "idle1", 3, "copy_base", "= base return (mouth CLOSED)", "base"),
+        # --- idle2 (6): stay-in-place idle WITH mouth open-close (+ living micro-motion) ---
+        PoseFrame("idle2_0", "idle2", 0, "copy_base", "= base, mouth CLOSED", "base"),
+        PoseFrame(
             "idle2_1",
-            f"Idle2 mouth cycle: {fish} facing RIGHT, jaw beginning to open. Magenta #FF00FF."
-            + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
+            "idle2",
+            1,
+            "edit",
+            "Lower jaw begins to open; soft living fin/breathing micro-motion OK.",
+            "base",
+        ),
+        PoseFrame(
             "idle2_2",
-            f"Idle2 mouth cycle: {fish} facing RIGHT, mouth OPEN mid. Magenta #FF00FF." + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
+            "idle2",
+            2,
+            "edit",
+            "Mouth half-open; stay side-view RIGHT; soft micro-motion OK.",
+            "base",
+        ),
+        PoseFrame(
             "idle2_3",
-            f"Idle2 mouth cycle: {fish} facing RIGHT, mouth wide open briefly. Magenta #FF00FF."
-            + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
+            "idle2",
+            3,
+            "edit",
+            "Mouth at maximum open (still side-view RIGHT); soft micro-motion OK.",
+            "base",
+        ),
+        PoseFrame(
             "idle2_4",
-            f"Idle2 mouth cycle: {fish} facing RIGHT, mouth closing. Magenta #FF00FF." + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
-            "idle2_5",
-            f"CRITICAL: idle2 end returns to neutral (mouth CLOSED). {n} Magenta #FF00FF." + NO_TEXT,
-        )
-    )
-
-    # --- idle3 (4) closed fin flick ---
-    jobs.append(
-        ("idle3_0", f"CRITICAL: idle3 start MUST MATCH master neutral. {n} Magenta #FF00FF." + NO_TEXT)
-    )
-    jobs.append(
-        (
-            "idle3_1",
-            f"Idle3 fin idle: {fish} facing RIGHT, mouth CLOSED, soft dorsal wave. Magenta #FF00FF."
-            + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
-            "idle3_2",
-            f"Idle3 fin idle: {fish} facing RIGHT, mouth CLOSED, pectoral flick. Magenta #FF00FF."
-            + NO_TEXT,
-        )
-    )
-    jobs.append(
-        ("idle3_3", f"Idle3 settle to neutral, mouth CLOSED. {n} Magenta #FF00FF." + NO_TEXT)
-    )
-
-    # --- swim1 (6) cruise — facing must stay RIGHT for every local frame ---
-    jobs.append(
-        (
-            "swim1_0",
-            f"CRITICAL: swim1 start = master neutral (no wag yet). {n} Magenta #FF00FF."
-            + FACE_RIGHT_LOCK
-            + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
+            "idle2",
+            4,
+            "edit",
+            "Mouth closing mid-way; stay in place.",
+            "base",
+        ),
+        PoseFrame("idle2_5", "idle2", 5, "copy_base", "= base, mouth CLOSED", "base"),
+        # --- swim1 (6): small cruise ---
+        PoseFrame("swim1_0", "swim1", 0, "copy_base", "= base (no wag yet)", "base"),
+        PoseFrame(
             "swim1_1",
-            f"Swim1 cruise: {fish} facing RIGHT, mild caudal UP, slight S-curve. Magenta #FF00FF."
-            + FACE_RIGHT_LOCK
-            + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
+            "swim1",
+            1,
+            "edit",
+            "Tail slightly UP, mild soft S-curve. Amplitude SMALL.",
+            "base",
+        ),
+        PoseFrame(
             "swim1_2",
-            f"Swim1 cruise: {fish} facing RIGHT, caudal mid-up. Magenta #FF00FF."
-            + FACE_RIGHT_LOCK
-            + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
+            "swim1",
+            2,
+            "edit",
+            "Tail mid-up, gentle cruise S. Still SMALL amplitude.",
+            "base",
+        ),
+        PoseFrame(
             "swim1_3",
-            f"Swim1 cruise: {fish} facing RIGHT, caudal mildly DOWN. Magenta #FF00FF."
-            + FACE_RIGHT_LOCK
-            + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
+            "swim1",
+            3,
+            "edit",
+            "Tail slightly DOWN, soft opposite S. SMALL amplitude.",
+            "base",
+        ),
+        PoseFrame(
             "swim1_4",
-            f"Swim1 cruise: {fish} facing RIGHT, caudal mid-down returning. Magenta #FF00FF."
-            + FACE_RIGHT_LOCK
-            + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
-            "swim1_5",
-            f"CRITICAL: swim1 end returns to master neutral. {n} Magenta #FF00FF."
-            + FACE_RIGHT_LOCK
-            + NO_TEXT,
-        )
-    )
-
-    # --- swim2 (6) deep / aggressive wag (distinct from swim1) ---
-    jobs.append(
-        (
-            "swim2_0",
-            f"CRITICAL: swim2 start MUST MATCH master neutral. {n} Magenta #FF00FF."
-            + FACE_RIGHT_LOCK
-            + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
+            "swim1",
+            4,
+            "edit",
+            "Tail returning toward center from mild stroke.",
+            "base",
+        ),
+        PoseFrame("swim1_5", "swim1", 5, "copy_base", "= base return", "base"),
+        # --- swim2 (6): deep wag ---
+        PoseFrame("swim2_0", "swim2", 0, "copy_base", "= base (no wag yet)", "base"),
+        PoseFrame(
             "swim2_1",
-            f"Swim2 DEEP wag (different from cruise): {fish} facing RIGHT, STRONG caudal UP, "
-            "pronounced S-curve, body pitched slightly. Magenta #FF00FF."
-            + FACE_RIGHT_LOCK
-            + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
+            "swim2",
+            1,
+            "edit",
+            "STRONG caudal UP + pronounced S. Motion must read larger than cruise.",
+            "base",
+        ),
+        PoseFrame(
             "swim2_2",
-            f"Swim2 DEEP wag: {fish} facing RIGHT, caudal extreme UP, body arched. Magenta #FF00FF."
-            + FACE_RIGHT_LOCK
-            + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
+            "swim2",
+            2,
+            "edit",
+            "EXTREME caudal UP, deep body arch. LARGER than swim1.",
+            "base",
+        ),
+        PoseFrame(
             "swim2_3",
-            f"Swim2 DEEP wag: {fish} facing RIGHT, STRONG caudal DOWN, opposite S-curve. "
-            "Magenta #FF00FF."
-            + FACE_RIGHT_LOCK
-            + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
+            "swim2",
+            3,
+            "edit",
+            "STRONG caudal DOWN, opposite deep S. LARGER than swim1.",
+            "base",
+        ),
+        PoseFrame(
             "swim2_4",
-            f"Swim2 DEEP wag: {fish} facing RIGHT, caudal mid-down returning from deep stroke. "
-            "Magenta #FF00FF."
-            + FACE_RIGHT_LOCK
-            + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
-            "swim2_5",
-            f"CRITICAL: swim2 end returns to master neutral. {n} Magenta #FF00FF."
-            + FACE_RIGHT_LOCK
-            + NO_TEXT,
-        )
-    )
-
-    # --- turn1 (5) standard ---
-    jobs.append(
-        ("turn1_0", f"CRITICAL: turn1 START = master neutral. {n} Magenta #FF00FF." + NO_TEXT)
-    )
-    jobs.append(
-        (
+            "swim2",
+            4,
+            "edit",
+            "Caudal mid-down returning from DEEP stroke.",
+            "base",
+        ),
+        PoseFrame("swim2_5", "swim2", 5, "copy_base", "= base return", "base"),
+        # --- turn1 (5): standard ---
+        PoseFrame("turn1_0", "turn1", 0, "copy_base", "= base, facing RIGHT", "base"),
+        PoseFrame(
             "turn1_1",
-            f"Turn1 SE three-quarter toward camera: {fish}, foreshortened. Magenta #FF00FF."
-            + NO_TEXT,
-        )
-    )
-    jobs.append(
-        ("turn1_2", f"Turn1 FRONT VIEW head-on: {fish}. Magenta #FF00FF." + NO_TEXT)
-    )
-    jobs.append(
-        ("turn1_3", f"Turn1 SW three-quarter left-ish: {fish}. Magenta #FF00FF." + NO_TEXT)
-    )
-    jobs.append(
-        (
+            "turn1",
+            1,
+            "edit",
+            "SE three-quarter toward camera; light foreshorten; small bank only.",
+            "prev",
+        ),
+        PoseFrame(
+            "turn1_2",
+            "turn1",
+            2,
+            "edit",
+            "FRONT view head-on; small bank only; not rolled.",
+            "prev",
+        ),
+        PoseFrame(
+            "turn1_3",
+            "turn1",
+            3,
+            "edit",
+            "SW three-quarter; continuing standard yaw; small bank only.",
+            "prev",
+        ),
+        PoseFrame(
             "turn1_4",
-            f"CRITICAL: turn1 END = EXIT NEUTRAL facing LEFT, body level, fins relaxed "
-            f"(mirror of master rest). Same {fish} identity. Magenta #FF00FF." + NO_TEXT,
-        )
-    )
-
-    # --- turn2 (5) banked / tight roll (distinct from turn1) ---
-    jobs.append(
-        ("turn2_0", f"CRITICAL: turn2 START = master neutral. {n} Magenta #FF00FF." + NO_TEXT)
-    )
-    jobs.append(
-        (
+            "turn1",
+            4,
+            "edit",
+            "LEFT-facing exit rest: head LEFT, tail RIGHT, body level, mouth CLOSED, fins relaxed.",
+            "prev",
+        ),
+        # --- turn2 (5): banked ---
+        PoseFrame("turn2_0", "turn2", 0, "copy_base", "= base, facing RIGHT", "base"),
+        PoseFrame(
             "turn2_1",
-            f"Turn2 BANKED roll (different from turn1): {fish} tipping/banking hard toward "
-            "camera, dorsal leaning, foreshortened. Magenta #FF00FF." + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
+            "turn2",
+            1,
+            "edit",
+            "SE three-quarter with HEAVY dorsal lean / bank toward camera.",
+            "prev",
+        ),
+        PoseFrame(
             "turn2_2",
-            f"Turn2 BANKED: {fish} near head-on but rolled/tilted, dorsal offset. Magenta #FF00FF."
-            + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
+            "turn2",
+            2,
+            "edit",
+            "Near head-on but rolled/tilted; dorsal offset; banked tight roll.",
+            "prev",
+        ),
+        PoseFrame(
             "turn2_3",
-            f"Turn2 BANKED: {fish} rolling out to left, still tilted, SW three-quarter. "
-            "Magenta #FF00FF." + NO_TEXT,
-        )
-    )
-    jobs.append(
-        (
+            "turn2",
+            3,
+            "edit",
+            "Rolling out to SW three-quarter; still heavily tilted/banked.",
+            "prev",
+        ),
+        PoseFrame(
             "turn2_4",
-            f"CRITICAL: turn2 END = EXIT NEUTRAL facing LEFT (same exit rest as turn1). "
-            f"Same {fish} identity. Magenta #FF00FF." + NO_TEXT,
-        )
-    )
-    # Ensure every idle/swim prompt carries the orientation lock (idempotent).
-    locked: list[tuple[str, str]] = []
-    for name, prompt in jobs:
-        if (name.startswith("idle") or name.startswith("swim")) and FACE_RIGHT_LOCK not in prompt:
-            prompt = prompt + FACE_RIGHT_LOCK
-        locked.append((name, prompt))
-    return locked
+            "turn2",
+            4,
+            "edit",
+            "LEFT-facing exit rest (same as turn1 end): level, mouth CLOSED, head LEFT.",
+            "prev",
+        ),
+    ]
+    assert len(frames) == ATLAS_FRAME_COUNT, len(frames)
+    return frames
+
+
+def pose_jobs(fish: str) -> list[tuple[str, str]]:
+    """Ordered (name, prompt) for dry-run / pack tooling. Copy-base frames use a marker prompt."""
+    out: list[tuple[str, str]] = []
+    for frame in pose_plan(fish):
+        if frame.mode == "copy_base":
+            out.append((frame.name, f"[COPY_BASE] {frame.delta}"))
+        else:
+            out.append((frame.name, build_edit_prompt(fish, frame)))
+    return out
 
 
 # Legacy raw names → new variant-prefixed names (swim_0 → swim1_0, turn_0 → turn1_0)
@@ -836,65 +875,91 @@ def run_generation(
 ) -> None:
     raw_dir = ROOT / "scripts" / f"_ai_{sample_id}_raw"
     out_root = ROOT / "assets" / sample_id
-    jobs = pose_jobs(species_name)
+    plan = pose_plan(species_name)
 
-    print(f"species={species_name!r} sample_id={sample_id!r} frames={len(jobs)}")
+    print(f"species={species_name!r} sample_id={sample_id!r} frames={len(plan)}")
     print(f"atlas frames={ATLAS_FRAME_COUNT} → fish.png + fish.json")
     print(
         "tags: "
         + ",".join(t["id"] for t in ATLAS_TAGS)
         + f" (idle={IDLE_SHEET_FRAMES} swim={SWIM_SHEET_FRAMES} turn={TURN_SHEET_FRAMES})"
     )
+    copy_n = sum(1 for f in plan if f.mode == "copy_base")
+    edit_n = sum(1 for f in plan if f.mode == "edit")
+    print(f"anchors: copy_base={copy_n} edit={edit_n}")
 
     if dry_run:
-        print("DRY RUN", [n for n, _ in jobs])
+        for frame in plan:
+            marker = "COPY" if frame.mode == "copy_base" else f"EDIT←{frame.ref}"
+            print(f"  {frame.name:10} {marker:10} {frame.delta[:60]}")
         return
 
     raw_dir.mkdir(parents=True, exist_ok=True)
     out_root.mkdir(parents=True, exist_ok=True)
     ensure_legacy_aliases(raw_dir)
 
+    base_path = raw_dir / "base.png"
+    base: Image.Image | None = None
+
     if not assemble_only:
         ref = find_reference(sample_id) if from_reference else None
         print("== Base ==")
-        base_path = raw_dir / "base.png"
         if reuse_raw and base_path.is_file() and ref is None:
             base = Image.open(base_path).convert("RGBA")
             print(f"  reuse {base_path.relative_to(ROOT)}")
         elif ref is not None:
             base = ref
             save_png(base_path, base)
+        elif base_path.is_file():
+            # Prefer retaining existing base even on --no-reuse-raw for pose frames.
+            base = Image.open(base_path).convert("RGBA")
+            print(f"  keep existing {base_path.relative_to(ROOT)} (pose regen)")
         else:
             base_prompt = (
                 f"{base_style} Straight side orthographic view, fish facing RIGHT, "
-                "centered, filling most of the frame. Single sprite only."
+                "mouth CLOSED, neutral fins, centered, filling most of the frame. "
+                "Single sprite only. Flat solid pure magenta #FF00FF background."
             )
             base = generate(base_prompt)
             save_png(base_path, base)
 
-        for name, prompt in jobs:
-            out_path = raw_dir / f"{name}.png"
+        assert base is not None
+        prev_by_tag: dict[str, Image.Image] = {}
+        for frame in plan:
+            out_path = raw_dir / f"{frame.name}.png"
             if reuse_raw and out_path.is_file():
-                print(f"== {name} == (reuse)")
+                print(f"== {frame.name} == (reuse)")
+                prev_by_tag[frame.tag] = Image.open(out_path).convert("RGBA")
                 continue
-            print(f"== {name} ==")
-            framed = edit(base, prompt)
+            if frame.mode == "copy_base":
+                print(f"== {frame.name} == (copy base.png)")
+                save_png(out_path, base)
+                prev_by_tag[frame.tag] = base
+                continue
+            print(f"== {frame.name} ==")
+            if frame.ref == "prev" and frame.tag in prev_by_tag:
+                src = prev_by_tag[frame.tag]
+            else:
+                src = base
+            prompt = build_edit_prompt(species_name, frame)
+            framed = edit(src, prompt)
             save_png(out_path, framed)
+            prev_by_tag[frame.tag] = framed
 
     raw_by_name: dict[str, Image.Image] = {}
     missing = []
-    for name, _ in jobs:
-        p = raw_dir / f"{name}.png"
+    for frame in plan:
+        p = raw_dir / f"{frame.name}.png"
         if not p.is_file():
-            missing.append(name)
+            missing.append(frame.name)
             continue
-        raw_by_name[name] = Image.open(p).convert("RGBA")
+        raw_by_name[frame.name] = Image.open(p).convert("RGBA")
     if missing:
         print(f"ERROR: missing raw frames: {missing}", file=sys.stderr)
         sys.exit(1)
 
-    # Same pose order as pose_jobs / ATLAS_TAGS (idle* then swim* then turn*).
-    ordered_names = [n for n, _ in jobs]
+    # Same pose order as pose_plan / ATLAS_TAGS (idle* then swim* then turn*).
+    ordered_names = [f.name for f in plan]
     assert len(ordered_names) == ATLAS_FRAME_COUNT, len(ordered_names)
 
     # Build (tag, local_i, duration) list aligned with ordered_names.
@@ -909,11 +974,12 @@ def run_generation(
         "species": species_name,
         "sampleId": sample_id,
         "layout": "Aseprite atlas fish.png + fish.json (meta.frameTags)",
+        "pipeline": "pose-redesign-v1",
         "neutral": {
             "sharedLocalFrame": 0,
             "notes": (
-                "idle1_0 master rest; each variant local 0 = that rest; "
-                "swim* last returns to rest; turn* last = left-facing exit rest"
+                "Anchor frames (tag local 0 and idle/swim return-to-rest) copy base.png; "
+                "turn* last = left-facing exit rest (AI edit). Magenta chroma + chroma_key."
             ),
         },
         "tags": [
@@ -926,6 +992,7 @@ def run_generation(
             }
             for t in ATLAS_TAGS
         ],
+        "frameModes": {f.name: f.mode for f in plan},
         "resolutions": [f"{w}x{h}" for w, h in RESOLUTIONS],
     }
 

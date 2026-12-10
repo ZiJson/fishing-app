@@ -137,7 +137,7 @@ export function AquariumScreen() {
           ))}
         </View>
         <Text style={styles.note}>
-          Uses Aseprite tags: cruise→swim1, burst→swim2, random idle1–3 & turn1–2. Same single atlas
+          Uses Aseprite tags: cruise→swim1, burst→swim2, random idle1–2 & turn1–2. Same single atlas
           — no sheet-swap flash.
         </Text>
       </View>

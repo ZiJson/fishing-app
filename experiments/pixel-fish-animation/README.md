@@ -16,17 +16,16 @@ Open `fish.json` → `meta.frameTags` to read pose tags (no code dig):
 
 | Tag | Frames (atlas index) | Notes |
 | --- | --- | --- |
-| `idle1` | 0–3 | mouth closed |
-| `idle2` | 4–9 | mouth open-close |
-| `idle3` | 10–13 | fin flick, closed |
-| `swim1` | 14–19 | cruise S-curve |
-| `swim2` | 20–25 | deep / aggressive wag |
-| `turn1` | 26–30 | standard SE→front→SW |
-| `turn2` | 31–35 | banked / tight roll |
+| `idle1` | 0–3 | mouth closed, alive micro-motion |
+| `idle2` | 4–9 | stay-in-place idle with mouth cycle |
+| `swim1` | 10–15 | small cruise S-curve |
+| `swim2` | 16–21 | deep / aggressive wag |
+| `turn1` | 22–26 | standard SE→front→SW |
+| `turn2` | 27–31 | banked / tight roll |
 
-Local frame **0** of every tag = shared neutral rest (handoffs).
+Local frame **0** of every tag = shared neutral rest (copy of `base.png`). No `idle3`.
 
-**AI gen** writes the atlas directly (transparent cut-out edit prompts, multi-res pack; no chroma-key post):
+**AI gen** writes the atlas directly (magenta `#FF00FF` chroma prompts + `chroma_key` post, multi-res pack):
 
 ```bash
 npm run generate-ai-fish -- --species bass --from-reference

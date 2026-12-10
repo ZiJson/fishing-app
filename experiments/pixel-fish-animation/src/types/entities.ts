@@ -1,7 +1,7 @@
 /**
  * Lab domain types. Assets are Aseprite JSON + PNG atlases:
  *   assets/<sample>/<WxH>/fish.png + fish.json
- * Tags: idle1/2/3, swim1/2, turn1/2 (see meta.frameTags).
+ * Tags: idle1/2, swim1/2, turn1/2 (see meta.frameTags). No idle3.
  */
 
 import type { AsepriteSheet, LabFacing, LoopMode } from '@/types/aseprite';
@@ -15,7 +15,7 @@ export type ActionKind = 'idle' | 'swim' | 'turn';
 export type LabStanceId = 'idle' | 'swim';
 export type LabActionId = 'turn';
 
-export type IdleVariantId = 'idle1' | 'idle2' | 'idle3';
+export type IdleVariantId = 'idle1' | 'idle2';
 export type SwimVariantId = 'swim1' | 'swim2';
 export type TurnVariantId = 'turn1' | 'turn2';
 export type PoseTagId = IdleVariantId | SwimVariantId | TurnVariantId;
