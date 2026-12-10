@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SAMPLES = ["bass-ai", "trout-ai", "shark-ai"]
+SAMPLES = ["bass-ai", "trout-ai", "snakehead-ai"]
 RESOLUTIONS = [(32, 16), (48, 24), (64, 32), (96, 48)]
 
 
@@ -37,7 +37,9 @@ def main() -> None:
     p = argparse.ArgumentParser(
         description="Rebuild fish.png+json from AI raw (optional; gen writes atlas directly)."
     )
-    p.add_argument("--sample", default=None, help="bass-ai | trout-ai | shark-ai (default: all)")
+    p.add_argument(
+        "--sample", default=None, help="bass-ai | trout-ai | snakehead-ai (default: all)"
+    )
     p.add_argument("--res", default=None, help="e.g. 48x24 (default: all)")
     args = p.parse_args()
 

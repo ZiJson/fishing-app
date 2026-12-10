@@ -130,28 +130,28 @@ const troutAtlases = atlasesFor('trout-ai', {
   },
 });
 
-const sharkAtlases = atlasesFor('shark-ai', {
+const snakeheadAtlases = atlasesFor('snakehead-ai', {
   '32x16': {
-    source: require('../../assets/shark-ai/32x16/fish.png'),
-    json: require('../../assets/shark-ai/32x16/fish.json'),
+    source: require('../../assets/snakehead-ai/32x16/fish.png'),
+    json: require('../../assets/snakehead-ai/32x16/fish.json'),
     fw: 32,
     fh: 16,
   },
   '48x24': {
-    source: require('../../assets/shark-ai/48x24/fish.png'),
-    json: require('../../assets/shark-ai/48x24/fish.json'),
+    source: require('../../assets/snakehead-ai/48x24/fish.png'),
+    json: require('../../assets/snakehead-ai/48x24/fish.json'),
     fw: 48,
     fh: 24,
   },
   '64x32': {
-    source: require('../../assets/shark-ai/64x32/fish.png'),
-    json: require('../../assets/shark-ai/64x32/fish.json'),
+    source: require('../../assets/snakehead-ai/64x32/fish.png'),
+    json: require('../../assets/snakehead-ai/64x32/fish.json'),
     fw: 64,
     fh: 32,
   },
   '96x48': {
-    source: require('../../assets/shark-ai/96x48/fish.png'),
-    json: require('../../assets/shark-ai/96x48/fish.json'),
+    source: require('../../assets/snakehead-ai/96x48/fish.png'),
+    json: require('../../assets/snakehead-ai/96x48/fish.json'),
     fw: 96,
     fh: 48,
   },
@@ -171,17 +171,17 @@ export const fishSamples: FishSample[] = [
     atlases: troutAtlases,
   },
   {
-    id: 'shark-ai',
-    name: 'Shark AI (Grok)',
-    description: 'Reef shark — Aseprite atlas',
-    atlases: sharkAtlases,
+    id: 'snakehead-ai',
+    name: 'Snakehead AI (Grok)',
+    description: 'Northern snakehead (Channa / 雷魚) — Aseprite atlas',
+    atlases: snakeheadAtlases,
   },
 ];
 
 export const samplesById: Record<LabSampleId, FishSample> = {
   'bass-ai': fishSamples[0],
   'trout-ai': fishSamples[1],
-  'shark-ai': fishSamples[2],
+  'snakehead-ai': fishSamples[2],
 };
 
 export const IDLE_TAGS: PoseTagDef[] = [

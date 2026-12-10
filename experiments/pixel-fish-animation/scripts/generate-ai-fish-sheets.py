@@ -20,8 +20,8 @@ Requires: XAI_API_KEY, pillow. Never prints the API key.
 
 Examples:
   python3 scripts/generate-ai-fish-sheets.py --species bass --from-reference
-  python3 scripts/generate-ai-fish-sheets.py --species shark --reuse-raw
-  python3 scripts/generate-ai-fish-sheets.py --species trout --only-missing
+  python3 scripts/generate-ai-fish-sheets.py --species trout --from-reference --no-reuse-raw
+  python3 scripts/generate-ai-fish-sheets.py --species snakehead --only-missing
 """
 from __future__ import annotations
 
@@ -132,9 +132,10 @@ IDENTITY_CARDS: dict[str, str] = {
         "stripe (not #FF00FF), dark spots, forked tail. Facing RIGHT unless turn mid/end. "
         "Magenta #FF00FF BG."
     ),
-    "reef shark": (
-        "IDENTITY: same grey reef shark as reference — grey dorsal, white belly, pointed snout, "
-        "tall dorsal, crescent caudal. Facing RIGHT unless turn mid/end. Magenta #FF00FF BG."
+    "northern snakehead": (
+        "IDENTITY: same northern snakehead as reference — elongated torpedo body, flat "
+        "snake-like head, mottled dark-olive / brown blotches, long continuous dorsal, "
+        "rounded caudal. Facing RIGHT unless turn mid/end. Magenta #FF00FF BG."
     ),
 }
 
@@ -173,14 +174,16 @@ SPECIES_PRESETS: dict[str, tuple[str, str, str]] = {
         "(~24 colors), crisp 1-pixel outline, no anti-aliasing. Flat solid pure magenta "
         "#FF00FF background (chroma key).",
     ),
-    "shark": (
-        "reef shark",
-        "shark-ai",
-        "16-bit era indie game pixel art sprite of one adult grey reef shark. "
-        "Sleek grey dorsal fading to white belly, pointed snout, tall triangular "
-        "dorsal fin, crescent caudal fin, visible eye, no cartoon smile. Hard chunky "
-        "pixels, limited palette (~24 colors), crisp 1-pixel outline, no anti-aliasing. "
-        "Flat solid pure magenta #FF00FF background (chroma key).",
+    "snakehead": (
+        "northern snakehead",
+        "snakehead-ai",
+        "16-bit era indie game pixel art sprite of one adult northern snakehead "
+        "(Channa argus, 雷魚／鱸魚風格). Elongated torpedo body, flat snake-like head "
+        "with wide jaw, mottled dark olive-brown irregular blotches over a lighter "
+        "flank, long continuous soft dorsal fin, long anal fin, rounded caudal, "
+        "visible predatory eye. Body fill must stay opaque (no holes). Hard chunky "
+        "pixels, limited palette (~24 colors), crisp 1-pixel outline, no anti-aliasing, "
+        "no photorealism. Flat solid pure magenta #FF00FF background (chroma key).",
     ),
 }
 

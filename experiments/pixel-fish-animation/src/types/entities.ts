@@ -20,7 +20,7 @@ export type SwimVariantId = 'swim1' | 'swim2';
 export type TurnVariantId = 'turn1' | 'turn2';
 export type PoseTagId = IdleVariantId | SwimVariantId | TurnVariantId;
 
-export type LabSampleId = 'bass-ai' | 'trout-ai' | 'shark-ai';
+export type LabSampleId = 'bass-ai' | 'trout-ai' | 'snakehead-ai';
 export type LabResolutionId = '32x16' | '48x24' | '64x32' | '96x48';
 
 export type LabResolution = {

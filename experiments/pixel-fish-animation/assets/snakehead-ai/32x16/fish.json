@@ -4,755 +4,671 @@
       "frame": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 125
     },
     "idle1_1": {
       "frame": {
-        "x": 64,
+        "x": 32,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 125
     },
     "idle1_2": {
       "frame": {
-        "x": 128,
+        "x": 64,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 125
     },
     "idle1_3": {
       "frame": {
-        "x": 192,
+        "x": 96,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 125
     },
     "idle2_0": {
       "frame": {
-        "x": 256,
+        "x": 128,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 125
     },
     "idle2_1": {
       "frame": {
-        "x": 320,
+        "x": 160,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 125
     },
     "idle2_2": {
       "frame": {
-        "x": 384,
+        "x": 192,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 125
     },
     "idle2_3": {
       "frame": {
-        "x": 448,
+        "x": 224,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 125
     },
     "idle2_4": {
       "frame": {
-        "x": 512,
+        "x": 256,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 125
     },
     "idle2_5": {
       "frame": {
-        "x": 576,
+        "x": 288,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
-      },
-      "duration": 125
-    },
-    "idle3_0": {
-      "frame": {
-        "x": 640,
-        "y": 0,
-        "w": 64,
-        "h": 32
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 64,
-        "h": 32
-      },
-      "sourceSize": {
-        "w": 64,
-        "h": 32
-      },
-      "duration": 125
-    },
-    "idle3_1": {
-      "frame": {
-        "x": 704,
-        "y": 0,
-        "w": 64,
-        "h": 32
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 64,
-        "h": 32
-      },
-      "sourceSize": {
-        "w": 64,
-        "h": 32
-      },
-      "duration": 125
-    },
-    "idle3_2": {
-      "frame": {
-        "x": 768,
-        "y": 0,
-        "w": 64,
-        "h": 32
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 64,
-        "h": 32
-      },
-      "sourceSize": {
-        "w": 64,
-        "h": 32
-      },
-      "duration": 125
-    },
-    "idle3_3": {
-      "frame": {
-        "x": 832,
-        "y": 0,
-        "w": 64,
-        "h": 32
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 64,
-        "h": 32
-      },
-      "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 125
     },
     "swim1_0": {
       "frame": {
-        "x": 896,
+        "x": 320,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 100
     },
     "swim1_1": {
       "frame": {
-        "x": 960,
+        "x": 352,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 100
     },
     "swim1_2": {
       "frame": {
-        "x": 1024,
+        "x": 384,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 100
     },
     "swim1_3": {
       "frame": {
-        "x": 1088,
+        "x": 416,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 100
     },
     "swim1_4": {
       "frame": {
-        "x": 1152,
+        "x": 448,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 100
     },
     "swim1_5": {
       "frame": {
-        "x": 1216,
+        "x": 480,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 100
     },
     "swim2_0": {
       "frame": {
-        "x": 1280,
+        "x": 512,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 83
     },
     "swim2_1": {
       "frame": {
-        "x": 1344,
+        "x": 544,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 83
     },
     "swim2_2": {
       "frame": {
-        "x": 1408,
+        "x": 576,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 83
     },
     "swim2_3": {
       "frame": {
-        "x": 1472,
+        "x": 608,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 83
     },
     "swim2_4": {
       "frame": {
-        "x": 1536,
+        "x": 640,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 83
     },
     "swim2_5": {
       "frame": {
-        "x": 1600,
+        "x": 672,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 83
     },
     "turn1_0": {
       "frame": {
-        "x": 1664,
+        "x": 704,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 120
     },
     "turn1_1": {
       "frame": {
-        "x": 1728,
+        "x": 736,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 120
     },
     "turn1_2": {
       "frame": {
-        "x": 1792,
+        "x": 768,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 120
     },
     "turn1_3": {
       "frame": {
-        "x": 1856,
+        "x": 800,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 120
     },
     "turn1_4": {
       "frame": {
-        "x": 1920,
+        "x": 832,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 120
     },
     "turn2_0": {
       "frame": {
-        "x": 1984,
+        "x": 864,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 110
     },
     "turn2_1": {
       "frame": {
-        "x": 2048,
+        "x": 896,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 110
     },
     "turn2_2": {
       "frame": {
-        "x": 2112,
+        "x": 928,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 110
     },
     "turn2_3": {
       "frame": {
-        "x": 2176,
+        "x": 960,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 110
     },
     "turn2_4": {
       "frame": {
-        "x": 2240,
+        "x": 992,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "sourceSize": {
-        "w": 64,
-        "h": 32
+        "w": 32,
+        "h": 16
       },
       "duration": 110
     }
@@ -763,8 +679,8 @@
     "image": "fish.png",
     "format": "RGBA8888",
     "size": {
-      "w": 2304,
-      "h": 32
+      "w": 1024,
+      "h": 16
     },
     "scale": "1",
     "frameTags": [
@@ -773,47 +689,40 @@
         "from": 0,
         "to": 3,
         "direction": "forward",
-        "data": "closed fins"
+        "data": "closed mouth micro-motion"
       },
       {
         "name": "idle2",
         "from": 4,
         "to": 9,
         "direction": "forward",
-        "data": "mouth open-close"
-      },
-      {
-        "name": "idle3",
-        "from": 10,
-        "to": 13,
-        "direction": "forward",
-        "data": "fin flick closed"
+        "data": "idle with mouth cycle"
       },
       {
         "name": "swim1",
-        "from": 14,
-        "to": 19,
+        "from": 10,
+        "to": 15,
         "direction": "forward",
-        "data": "cruise S-curve"
+        "data": "natural cruise mild S-curve"
       },
       {
         "name": "swim2",
-        "from": 20,
-        "to": 25,
+        "from": 16,
+        "to": 21,
         "direction": "forward",
         "data": "deep / aggressive wag"
       },
       {
         "name": "turn1",
-        "from": 26,
-        "to": 30,
+        "from": 22,
+        "to": 26,
         "direction": "forward",
         "data": "standard SE\u2192front\u2192SW"
       },
       {
         "name": "turn2",
-        "from": 31,
-        "to": 35,
+        "from": 27,
+        "to": 31,
         "direction": "forward",
         "data": "banked / tight roll"
       }
@@ -829,10 +738,6 @@
       "idle2_3",
       "idle2_4",
       "idle2_5",
-      "idle3_0",
-      "idle3_1",
-      "idle3_2",
-      "idle3_3",
       "swim1_0",
       "swim1_1",
       "swim1_2",
@@ -863,13 +768,13 @@
         "blendMode": "normal"
       }
     ],
-    "sliceNotes": "One horizontal atlas. Tag local frame 0 = shared neutral rest. Tags: idle1/2/3, swim1/2, turn1/2. Open fish.json \u2192 meta.frameTags.",
-    "sampleId": "shark-ai",
-    "species": "reef shark",
-    "resolution": "64x32",
-    "frameWidth": 64,
-    "frameHeight": 32,
-    "frameCount": 36,
+    "sliceNotes": "One horizontal atlas. Tag local frame 0 = copy of base.png neutral rest. Tags: idle1/2, swim1/2, turn1/2 (no idle3). Open fish.json \u2192 meta.frameTags.",
+    "sampleId": "snakehead-ai",
+    "species": "northern snakehead",
+    "resolution": "32x16",
+    "frameWidth": 32,
+    "frameHeight": 16,
+    "frameCount": 32,
     "model": "grok-imagine-image-2.0"
   }
 }

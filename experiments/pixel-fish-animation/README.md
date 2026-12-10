@@ -40,7 +40,7 @@ npm run pack-aseprite -- --sample bass-ai
 
 Runtime never loads per-action `*-sheet.png` (removed from assets).
 
-Samples: `bass-ai` · `trout-ai` · `shark-ai`  
+Samples: `bass-ai` · `trout-ai` · `snakehead-ai`  
 Resolutions: `32×16` · `48×24` (default) · `64×32` · `96×48`
 
 ## Custom player (`AsepritePlayer`)

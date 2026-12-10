@@ -210,93 +210,9 @@
       },
       "duration": 125
     },
-    "idle3_0": {
-      "frame": {
-        "x": 320,
-        "y": 0,
-        "w": 32,
-        "h": 16
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 32,
-        "h": 16
-      },
-      "sourceSize": {
-        "w": 32,
-        "h": 16
-      },
-      "duration": 125
-    },
-    "idle3_1": {
-      "frame": {
-        "x": 352,
-        "y": 0,
-        "w": 32,
-        "h": 16
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 32,
-        "h": 16
-      },
-      "sourceSize": {
-        "w": 32,
-        "h": 16
-      },
-      "duration": 125
-    },
-    "idle3_2": {
-      "frame": {
-        "x": 384,
-        "y": 0,
-        "w": 32,
-        "h": 16
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 32,
-        "h": 16
-      },
-      "sourceSize": {
-        "w": 32,
-        "h": 16
-      },
-      "duration": 125
-    },
-    "idle3_3": {
-      "frame": {
-        "x": 416,
-        "y": 0,
-        "w": 32,
-        "h": 16
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 32,
-        "h": 16
-      },
-      "sourceSize": {
-        "w": 32,
-        "h": 16
-      },
-      "duration": 125
-    },
     "swim1_0": {
       "frame": {
-        "x": 448,
+        "x": 320,
         "y": 0,
         "w": 32,
         "h": 16
@@ -317,7 +233,7 @@
     },
     "swim1_1": {
       "frame": {
-        "x": 480,
+        "x": 352,
         "y": 0,
         "w": 32,
         "h": 16
@@ -338,7 +254,7 @@
     },
     "swim1_2": {
       "frame": {
-        "x": 512,
+        "x": 384,
         "y": 0,
         "w": 32,
         "h": 16
@@ -359,7 +275,7 @@
     },
     "swim1_3": {
       "frame": {
-        "x": 544,
+        "x": 416,
         "y": 0,
         "w": 32,
         "h": 16
@@ -380,7 +296,7 @@
     },
     "swim1_4": {
       "frame": {
-        "x": 576,
+        "x": 448,
         "y": 0,
         "w": 32,
         "h": 16
@@ -401,7 +317,7 @@
     },
     "swim1_5": {
       "frame": {
-        "x": 608,
+        "x": 480,
         "y": 0,
         "w": 32,
         "h": 16
@@ -422,7 +338,7 @@
     },
     "swim2_0": {
       "frame": {
-        "x": 640,
+        "x": 512,
         "y": 0,
         "w": 32,
         "h": 16
@@ -443,7 +359,7 @@
     },
     "swim2_1": {
       "frame": {
-        "x": 672,
+        "x": 544,
         "y": 0,
         "w": 32,
         "h": 16
@@ -464,7 +380,7 @@
     },
     "swim2_2": {
       "frame": {
-        "x": 704,
+        "x": 576,
         "y": 0,
         "w": 32,
         "h": 16
@@ -485,7 +401,7 @@
     },
     "swim2_3": {
       "frame": {
-        "x": 736,
+        "x": 608,
         "y": 0,
         "w": 32,
         "h": 16
@@ -506,7 +422,7 @@
     },
     "swim2_4": {
       "frame": {
-        "x": 768,
+        "x": 640,
         "y": 0,
         "w": 32,
         "h": 16
@@ -527,7 +443,7 @@
     },
     "swim2_5": {
       "frame": {
-        "x": 800,
+        "x": 672,
         "y": 0,
         "w": 32,
         "h": 16
@@ -548,7 +464,7 @@
     },
     "turn1_0": {
       "frame": {
-        "x": 832,
+        "x": 704,
         "y": 0,
         "w": 32,
         "h": 16
@@ -569,7 +485,7 @@
     },
     "turn1_1": {
       "frame": {
-        "x": 864,
+        "x": 736,
         "y": 0,
         "w": 32,
         "h": 16
@@ -590,7 +506,7 @@
     },
     "turn1_2": {
       "frame": {
-        "x": 896,
+        "x": 768,
         "y": 0,
         "w": 32,
         "h": 16
@@ -611,7 +527,7 @@
     },
     "turn1_3": {
       "frame": {
-        "x": 928,
+        "x": 800,
         "y": 0,
         "w": 32,
         "h": 16
@@ -632,7 +548,7 @@
     },
     "turn1_4": {
       "frame": {
-        "x": 960,
+        "x": 832,
         "y": 0,
         "w": 32,
         "h": 16
@@ -653,7 +569,7 @@
     },
     "turn2_0": {
       "frame": {
-        "x": 992,
+        "x": 864,
         "y": 0,
         "w": 32,
         "h": 16
@@ -674,7 +590,7 @@
     },
     "turn2_1": {
       "frame": {
-        "x": 1024,
+        "x": 896,
         "y": 0,
         "w": 32,
         "h": 16
@@ -695,7 +611,7 @@
     },
     "turn2_2": {
       "frame": {
-        "x": 1056,
+        "x": 928,
         "y": 0,
         "w": 32,
         "h": 16
@@ -716,7 +632,7 @@
     },
     "turn2_3": {
       "frame": {
-        "x": 1088,
+        "x": 960,
         "y": 0,
         "w": 32,
         "h": 16
@@ -737,7 +653,7 @@
     },
     "turn2_4": {
       "frame": {
-        "x": 1120,
+        "x": 992,
         "y": 0,
         "w": 32,
         "h": 16
@@ -763,7 +679,7 @@
     "image": "fish.png",
     "format": "RGBA8888",
     "size": {
-      "w": 1152,
+      "w": 1024,
       "h": 16
     },
     "scale": "1",
@@ -773,47 +689,40 @@
         "from": 0,
         "to": 3,
         "direction": "forward",
-        "data": "closed fins"
+        "data": "closed mouth micro-motion"
       },
       {
         "name": "idle2",
         "from": 4,
         "to": 9,
         "direction": "forward",
-        "data": "mouth open-close"
-      },
-      {
-        "name": "idle3",
-        "from": 10,
-        "to": 13,
-        "direction": "forward",
-        "data": "fin flick closed"
+        "data": "idle with mouth cycle"
       },
       {
         "name": "swim1",
-        "from": 14,
-        "to": 19,
+        "from": 10,
+        "to": 15,
         "direction": "forward",
-        "data": "cruise S-curve"
+        "data": "natural cruise mild S-curve"
       },
       {
         "name": "swim2",
-        "from": 20,
-        "to": 25,
+        "from": 16,
+        "to": 21,
         "direction": "forward",
         "data": "deep / aggressive wag"
       },
       {
         "name": "turn1",
-        "from": 26,
-        "to": 30,
+        "from": 22,
+        "to": 26,
         "direction": "forward",
         "data": "standard SE\u2192front\u2192SW"
       },
       {
         "name": "turn2",
-        "from": 31,
-        "to": 35,
+        "from": 27,
+        "to": 31,
         "direction": "forward",
         "data": "banked / tight roll"
       }
@@ -829,10 +738,6 @@
       "idle2_3",
       "idle2_4",
       "idle2_5",
-      "idle3_0",
-      "idle3_1",
-      "idle3_2",
-      "idle3_3",
       "swim1_0",
       "swim1_1",
       "swim1_2",
@@ -863,13 +768,13 @@
         "blendMode": "normal"
       }
     ],
-    "sliceNotes": "One horizontal atlas. Tag local frame 0 = shared neutral rest. Tags: idle1/2/3, swim1/2, turn1/2. Open fish.json \u2192 meta.frameTags.",
+    "sliceNotes": "One horizontal atlas. Tag local frame 0 = copy of base.png neutral rest. Tags: idle1/2, swim1/2, turn1/2 (no idle3). Open fish.json \u2192 meta.frameTags.",
     "sampleId": "trout-ai",
     "species": "rainbow trout",
     "resolution": "32x16",
     "frameWidth": 32,
     "frameHeight": 16,
-    "frameCount": 36,
+    "frameCount": 32,
     "model": "grok-imagine-image-2.0"
   }
 }

@@ -101,8 +101,8 @@ function sampleChipLabel(id: LabSampleId): string {
       return 'Bass AI';
     case 'trout-ai':
       return 'Trout AI';
-    case 'shark-ai':
-      return 'Shark AI';
+    case 'snakehead-ai':
+      return 'Snakehead AI';
     default:
       return id;
   }
