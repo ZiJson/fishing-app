@@ -1,0 +1,91 @@
+{
+  "model": "grok-imagine-image-2.0",
+  "species": "largemouth bass",
+  "sampleId": "bass-ai",
+  "layout": "Aseprite atlas fish.png + fish.json (meta.frameTags)",
+  "pipeline": "pose-redesign-v1",
+  "neutral": {
+    "sharedLocalFrame": 0,
+    "notes": "Anchor frames (tag local 0 and idle/swim return-to-rest) copy base.png; turn* last = left-facing exit rest (AI edit). Magenta chroma + chroma_key. swim1 mids = AI two-pass cruise (base=identity only; no warp_base); swim1_4 softens from prior down-stroke."
+  },
+  "tags": [
+    {
+      "id": "idle1",
+      "frameCount": 4,
+      "duration": 125,
+      "label": "closed mouth micro-motion",
+      "mouth": "closed"
+    },
+    {
+      "id": "idle2",
+      "frameCount": 6,
+      "duration": 125,
+      "label": "idle with mouth cycle",
+      "mouth": "open-close"
+    },
+    {
+      "id": "swim1",
+      "frameCount": 6,
+      "duration": 100,
+      "label": "natural cruise mild S-curve"
+    },
+    {
+      "id": "swim2",
+      "frameCount": 6,
+      "duration": 83,
+      "label": "deep / aggressive wag"
+    },
+    {
+      "id": "turn1",
+      "frameCount": 5,
+      "duration": 120,
+      "label": "standard SE\u2192front\u2192SW"
+    },
+    {
+      "id": "turn2",
+      "frameCount": 5,
+      "duration": 110,
+      "label": "banked / tight roll"
+    }
+  ],
+  "frameModes": {
+    "idle1_0": "copy_base",
+    "idle1_1": "edit",
+    "idle1_2": "edit",
+    "idle1_3": "copy_base",
+    "idle2_0": "copy_base",
+    "idle2_1": "edit",
+    "idle2_2": "edit",
+    "idle2_3": "edit",
+    "idle2_4": "edit",
+    "idle2_5": "copy_base",
+    "swim1_0": "copy_base",
+    "swim1_1": "edit",
+    "swim1_2": "edit",
+    "swim1_3": "edit",
+    "swim1_4": "edit",
+    "swim1_5": "copy_base",
+    "swim2_0": "copy_base",
+    "swim2_1": "edit",
+    "swim2_2": "edit",
+    "swim2_3": "edit",
+    "swim2_4": "edit",
+    "swim2_5": "copy_base",
+    "turn1_0": "copy_base",
+    "turn1_1": "edit",
+    "turn1_2": "edit",
+    "turn1_3": "edit",
+    "turn1_4": "edit",
+    "turn2_0": "copy_base",
+    "turn2_1": "edit",
+    "turn2_2": "edit",
+    "turn2_3": "edit",
+    "turn2_4": "edit"
+  },
+  "resolutions": [
+    "32x16",
+    "48x24",
+    "64x32",
+    "96x48"
+  ]
+}

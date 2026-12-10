@@ -1,0 +1,13 @@
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+*.tsbuildinfo
+.DS_Store
+# Pose-frame raw dumps stay local; keep base.png for inspection / re-edits.
+scripts/_ai_*_raw/*
+!scripts/_ai_*_raw/base.png
+
+__pycache__/
+*.pyc
