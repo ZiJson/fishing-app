@@ -26,7 +26,7 @@ Open `fish.json` → `meta.frameTags` to read pose tags (no code dig):
 
 Local frame **0** of every tag = shared neutral rest (handoffs).
 
-**AI gen** writes the atlas directly (same prompts/variants/chroma/multi-res; only the final pack step changed):
+**AI gen** writes the atlas directly (transparent cut-out edit prompts, multi-res pack; no chroma-key post):
 
 ```bash
 npm run generate-ai-fish -- --species bass --from-reference
