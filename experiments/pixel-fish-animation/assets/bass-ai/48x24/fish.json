@@ -703,7 +703,7 @@
         "from": 10,
         "to": 15,
         "direction": "forward",
-        "data": "cruise caudal wag / S-curve"
+        "data": "natural cruise mild S-curve"
       },
       {
         "name": "swim2",

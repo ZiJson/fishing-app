@@ -51,7 +51,7 @@ RESOLUTIONS = [(32, 16), (48, 24), (64, 32), (96, 48)]
 ATLAS_TAGS: list[dict] = [
     {"id": "idle1", "frames": 4, "mouth": "closed", "label": "closed mouth micro-motion", "duration": 125},
     {"id": "idle2", "frames": 6, "mouth": "open-close", "label": "idle with mouth cycle", "duration": 125},
-    {"id": "swim1", "frames": 6, "label": "cruise caudal wag / S-curve", "duration": 100},
+    {"id": "swim1", "frames": 6, "label": "natural cruise mild S-curve", "duration": 100},
     {"id": "swim2", "frames": 6, "label": "deep / aggressive wag", "duration": 83},
     {"id": "turn1", "frames": 5, "label": "standard SE→front→SW", "duration": 120},
     {"id": "turn2", "frames": 5, "label": "banked / tight roll", "duration": 110},
@@ -88,10 +88,11 @@ TAG_LAWS: dict[str, str] = {
         "and close across frames."
     ),
     "swim1": (
-        "TAG LAW swim1: CRUISE SWIM with READABLE caudal wag. The tail AND rear body MUST "
-        "bend into a clear S-curve — silhouette change must survive tiny pixel-art downscale. "
-        "Facing RIGHT. Mouth CLOSED. NEVER look like idle1 (idle = straight body + micro fins "
-        "only). swim1 = real propulsive cruise stroke. Keep amplitude below swim2 extremes."
+        "TAG LAW swim1: REDRAW the fish in a natural gentle CRUISE swim pose. Do NOT copy the "
+        "reference rest silhouette. Whole-body mild S-curve with CONNECTED spine (mid-body + "
+        "peduncle + caudal bend together — never hinge/warp only the tail). Facing RIGHT. "
+        "Mouth CLOSED. Clearly swimming, not idle. Amplitude SMALL vs swim2 deep wag. "
+        "Reference image = identity/colors/crop only."
     ),
     "swim2": (
         "TAG LAW swim2: Aggressive deep wag. Strong caudal extremes + pronounced S. "
@@ -112,7 +113,8 @@ TAG_MUST_NOT: dict[str, str] = {
     "idle2": "swim wag; turn; travel; extreme body S-curve",
     "swim1": (
         "idle-only micro-motion; straight motionless body/tail; looking like idle1; "
-        "open mouth wide; turn; travel out of place; swim2-level extreme deep wag"
+        "detached/warped-only tail; head/tail separation; open mouth wide; turn; "
+        "travel out of place; swim2-level extreme deep wag"
     ),
     "swim2": "tiny cruise-only motion; open mouth wide; turn",
     "turn1": "heavy roll/bank; spin; open mouth; leaving the SE→front→SW path",
@@ -137,24 +139,14 @@ IDENTITY_CARDS: dict[str, str] = {
 }
 
 
-# swim1 mid-frame caudal S amplitudes as fraction of opaque bbox height.
-# Positive = rear body / tail shifts UP; negative = DOWN. Sized to read at 96×48.
-SWIM1_WARP_AMPS: dict[int, float] = {
-    1: 0.20,
-    2: 0.30,
-    3: -0.26,
-    4: -0.12,
-}
-
-
 @dataclass(frozen=True)
 class PoseFrame:
-    """One atlas frame: copy base, AI edit, or deterministic swim warp."""
+    """One atlas frame: copy base or AI edit (base = identity ref, not pixel warp)."""
 
     name: str
     tag: str
     local_i: int
-    mode: str  # "copy_base" | "edit" | "warp_base"
+    mode: str  # "copy_base" | "edit"
     delta: str
     ref: str  # "base" | "prev" — edit source image
 
@@ -388,52 +380,6 @@ def strip_edge_fringe(img: Image.Image, *, grow: int = 3) -> Image.Image:
     return rgba
 
 
-def apply_caudal_s_curve(img: Image.Image, amplitude: float) -> Image.Image:
-    """Deterministic cruise S-curve on a magenta-BG sprite (rear/tail vertical bend).
-
-    Fish faces RIGHT (snout = high x, caudal = low x). amplitude is a signed
-    fraction of opaque bbox height (positive = caudal tip shifts UP). Head stays
-    put; mid→peduncle→caudal get a smooth vertical shift so swim1 reads vs idle
-    after NEAREST pack to 96×48. AI edits often ignore wag prompts; this path
-    guarantees silhouette change.
-    """
-    import math
-
-    rgba = img.convert("RGBA")
-    # Work on keyed fish so we don't bend the magenta screen.
-    keyed = chroma_key(rgba)
-    box = keyed.split()[-1].getbbox()
-    if not box or abs(amplitude) < 1e-6:
-        return rgba
-    l, t, r, b = box
-    bw, bh = max(1, r - l), max(1, b - t)
-    max_shift = amplitude * bh
-    src = keyed.load()
-    out = Image.new("RGBA", keyed.size, (255, 0, 255, 255))
-    dst = out.load()
-    # Rear (caudal) 55% participates; ease-in from mid-body toward TAIL (low x).
-    hinge_x = l + int(bw * 0.55)
-    for y in range(keyed.height):
-        for x in range(keyed.width):
-            r0, g0, b0, a0 = src[x, y]
-            if a0 < 8:
-                continue
-            if x >= hinge_x:
-                # Head / forebody locked
-                dst[x, y] = (r0, g0, b0, 255)
-                continue
-            # 0 at hinge_x → 1 at caudal tip (l)
-            u = (hinge_x - x) / max(1, hinge_x - l)
-            # Smoothstep * slight secondary hump = soft S through rear body
-            s = u * u * (3 - 2 * u)
-            s = s * (0.85 + 0.15 * math.sin(u * math.pi))
-            shift = int(round(max_shift * s))
-            ny = y - shift  # minus → UP when amplitude > 0
-            if 0 <= ny < keyed.height:
-                dst[x, ny] = (r0, g0, b0, 255)
-    return out
-
-
 def chroma_key(img: Image.Image) -> Image.Image:
     """Remove screen BG via edge flood-fill — keep enclosed fish body (incl. rose)."""
     from collections import deque
@@ -611,6 +557,93 @@ def build_edit_prompt(fish: str, frame: PoseFrame) -> str:
     )
 
 
+# swim1 mid-frame direction: positive = caudal tip UP phase, negative = DOWN.
+# Single-pass edits from rest often collapse to idle; two-pass AI edit first forces a
+# connected whole-body S, then softens to mild cruise (still no pixel warp_base).
+SWIM1_PHASE: dict[int, str] = {
+    1: "up",
+    2: "up_peak",
+    3: "down",
+    4: "down_return",
+}
+
+
+def build_swim1_force_prompt(fish: str, phase: str) -> str:
+    """Pass 1: swim2-strength verbs so the model leaves rest (mild wording collapses)."""
+    # Intentionally mirrors swim2 wording — "gentle/mild" in pass 1 yields idle copies.
+    phase_delta = {
+        "up": "STRONG caudal UP + pronounced whole-body S. Mid-body opposite bow. Connected spine.",
+        "up_peak": "EXTREME caudal UP, deep body arch / pronounced S. Connected whole fish.",
+        "down": "STRONG caudal DOWN + opposite pronounced S. Mid-body opposite bow. Connected spine.",
+        "down_return": "STRONG caudal mid-DOWN returning from stroke; still clear reverse S. Connected spine.",
+    }[phase]
+    return (
+        f"{identity_card(fish)}\n\n"
+        "TAG LAW: REDRAW entire fish. STRONG caudal + pronounced whole-body S-curve. "
+        "Connected spine (never hinged/detached tail). Facing RIGHT. Mouth CLOSED. "
+        "Reference is identity/colors only — do NOT copy rest silhouette.\n\n"
+        f"PASS 1 — FORCE POSE (temporary): {phase_delta} "
+        "Motion must clearly change the silhouette vs rest.\n"
+        f"Keep: {MUST_KEEP}.\n"
+        f"Must not: {MUST_NOT_COMMON}; copying rest pose; hinged detached tail only; open mouth; turn."
+    )
+
+
+def build_swim1_soften_prompt(fish: str, phase: str) -> str:
+    """Pass 2: keep connected S direction; cut amplitude to mild cruise (~⅓ of pass 1)."""
+    phase_note = {
+        "up": "caudal tip gently UP",
+        "up_peak": "caudal tip UP (cruise peak, below deep-wag extremes)",
+        "down": "caudal tip gently DOWN",
+        "down_return": "caudal mid-down, almost leveling but still swimming",
+    }[phase]
+    return (
+        f"{identity_card(fish)}\n\n"
+        "TAG LAW swim1: Keep the SAME connected whole-body S-curve direction, but REDUCE the "
+        "bend a LOT — about ONE-THIRD of the current caudal tip displacement — for a gentle "
+        f"cruise ({phase_note}). Spine stays continuous (head/body/tail one fish). "
+        "Still clearly swimming, not idle/rest. Facing RIGHT. Mouth CLOSED.\n\n"
+        f"Keep: {MUST_KEEP}.\n"
+        f"Must not: {MUST_NOT_COMMON}; extreme deep wag; flattening completely to straight rest; "
+        "hinged/detached tail; open mouth."
+    )
+
+
+def build_swim1_return_prompt(fish: str) -> str:
+    """Return mid-frame: soften prior down-stroke toward rest while staying a swim pose."""
+    return (
+        f"{identity_card(fish)}\n\n"
+        "TAG LAW swim1: Soften this cruise stroke toward rest, but KEEP a mild reverse S — "
+        "caudal tip still slightly DOWN, body almost leveling. Connected whole-body spine. "
+        "Facing RIGHT. Mouth CLOSED. Still clearly swimming (not straight idle).\n\n"
+        f"Keep: {MUST_KEEP}.\n"
+        f"Must not: {MUST_NOT_COMMON}; flattening completely to straight rest; hinged tail; "
+        "open mouth; extreme wag."
+    )
+
+
+def edit_swim1_cruise(
+    base: Image.Image,
+    fish: str,
+    local_i: int,
+    *,
+    prev: Image.Image | None = None,
+) -> Image.Image:
+    """AI cruise edit (no warp_base). base = identity only.
+
+    Mid strokes 1–3: two-pass (swim2-strength force → soften to ~⅓).
+    Frame 4 (return): edit from prior down-stroke when available — two-pass from rest
+    often collapses the return frame back to idle.
+    """
+    if local_i == 4 and prev is not None:
+        print("  swim1 return AI edit ← prev down-stroke (no warp_base)")
+        return edit(prev, build_swim1_return_prompt(fish))
+    phase = SWIM1_PHASE[local_i]
+    print(f"  swim1 two-pass AI edit phase={phase} (no warp_base)")
+    forced = edit(base, build_swim1_force_prompt(fish, phase))
+    return edit(forced, build_swim1_soften_prompt(fish, phase))
+
+
 def find_reference(sample_id: str) -> Image.Image | None:
     """Prefer prior raw base; else first frame of existing fish.png atlas."""
     raw = ROOT / "scripts" / f"_ai_{sample_id}_raw"
@@ -765,41 +798,48 @@ def pose_plan(fish: str) -> list[PoseFrame]:
             "base",
         ),
         PoseFrame("idle2_5", "idle2", 5, "copy_base", "= base, mouth CLOSED", "base"),
-        # --- swim1 (6): cruise wag (must read vs idle) ---
-        # Mid frames use deterministic caudal S warp from base — AI edits kept collapsing
-        # to idle micro-motion; warp amplitudes are tuned to survive 96×48 pack.
+        # --- swim1 (6): natural AI cruise (base = identity only, not pixel warp) ---
         PoseFrame("swim1_0", "swim1", 0, "copy_base", "= base (no wag yet)", "base"),
         PoseFrame(
             "swim1_1",
             "swim1",
             1,
-            "warp_base",
-            "Warp caudal UP (~0.20·h) — readable cruise S, not idle.",
+            "edit",
+            "CHANGE POSE: redraw whole fish as cruise swim — mild S-curve, mid-body "
+            "bows slightly DOWN while peduncle/caudal tip shift UP (~10–15% body height). "
+            "Head stays facing RIGHT with slight counter-tilt. Continuous spine; no "
+            "hinged/detached tail. Must look different from rest; smaller than swim2.",
             "base",
         ),
         PoseFrame(
             "swim1_2",
             "swim1",
             2,
-            "warp_base",
-            "Peak cruise UP warp (~0.30·h) — clear S vs idle; milder than swim2.",
+            "edit",
+            "CHANGE POSE: peak gentle cruise S — stronger connected arch than prior mid "
+            "stroke; caudal tip higher UP; mid-body opposite bow. Whole fish redrawn as "
+            "one silhouette. Propulsive swim, not rest/idle; still milder than deep wag.",
             "base",
         ),
         PoseFrame(
             "swim1_3",
             "swim1",
             3,
-            "warp_base",
-            "Opposite DOWN warp (~-0.26·h) — reverse S, obvious wag vs idle.",
+            "edit",
+            "CHANGE POSE: opposite cruise stroke — mild reverse S, mid-body bows slightly "
+            "UP, peduncle/caudal tip shift DOWN (~10–15% body height). Continuous spine; "
+            "cohesive head/body/tail; clearly swimming; smaller than swim2.",
             "base",
         ),
         PoseFrame(
             "swim1_4",
             "swim1",
             4,
-            "warp_base",
-            "Return DOWN warp (~-0.12·h) — still offset from idle rest.",
-            "base",
+            "edit",
+            "Returning cruise from prior down-stroke: softer reverse S, caudal mid-down, "
+            "body almost leveling but still a swim silhouette (not straight rest). "
+            "Connected whole fish; no tail-only hinge.",
+            "prev",
         ),
         PoseFrame("swim1_5", "swim1", 5, "copy_base", "= base return", "base"),
         # --- swim2 (6): deep wag ---
@@ -916,8 +956,6 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
     for frame in pose_plan(fish):
         if frame.mode == "copy_base":
             out.append((frame.name, f"[COPY_BASE] {frame.delta}"))
-        elif frame.mode == "warp_base":
-            out.append((frame.name, f"[WARP_BASE] {frame.delta}"))
         else:
             out.append((frame.name, build_edit_prompt(fish, frame)))
     return out
@@ -1033,15 +1071,14 @@ def run_generation(
     )
     copy_n = sum(1 for f in plan if f.mode == "copy_base")
     edit_n = sum(1 for f in plan if f.mode == "edit")
-    warp_n = sum(1 for f in plan if f.mode == "warp_base")
-    print(f"anchors: copy_base={copy_n} edit={edit_n} warp_base={warp_n}")
+    print(f"anchors: copy_base={copy_n} edit={edit_n}")
 
     if dry_run:
         for frame in plan:
             if frame.mode == "copy_base":
                 marker = "COPY"
-            elif frame.mode == "warp_base":
-                marker = "WARP"
+            elif frame.tag == "swim1" and frame.mode == "edit":
+                marker = "EDIT←prev" if frame.ref == "prev" else "EDIT2P←base"
             else:
                 marker = f"EDIT←{frame.ref}"
             print(f"  {frame.name:10} {marker:10} {frame.delta[:60]}")
@@ -1089,20 +1126,22 @@ def run_generation(
                 save_png(out_path, base)
                 prev_by_tag[frame.tag] = base
                 continue
-            if frame.mode == "warp_base":
-                amp = SWIM1_WARP_AMPS.get(frame.local_i, 0.2)
-                print(f"== {frame.name} == (caudal S warp amp={amp:+.2f})")
-                framed = apply_caudal_s_curve(base, amp)
-                save_png(out_path, framed)
-                prev_by_tag[frame.tag] = framed
-                continue
             print(f"== {frame.name} ==")
-            if frame.ref == "prev" and frame.tag in prev_by_tag:
-                src = prev_by_tag[frame.tag]
+            if frame.tag == "swim1" and frame.mode == "edit":
+                # base = identity only; AI natural cruise (never warp_base)
+                framed = edit_swim1_cruise(
+                    base,
+                    species_name,
+                    frame.local_i,
+                    prev=prev_by_tag.get(frame.tag),
+                )
             else:
-                src = base
-            prompt = build_edit_prompt(species_name, frame)
-            framed = edit(src, prompt)
+                if frame.ref == "prev" and frame.tag in prev_by_tag:
+                    src = prev_by_tag[frame.tag]
+                else:
+                    src = base
+                prompt = build_edit_prompt(species_name, frame)
+                framed = edit(src, prompt)
             save_png(out_path, framed)
             prev_by_tag[frame.tag] = framed
 
@@ -1139,7 +1178,9 @@ def run_generation(
             "sharedLocalFrame": 0,
             "notes": (
                 "Anchor frames (tag local 0 and idle/swim return-to-rest) copy base.png; "
-                "turn* last = left-facing exit rest (AI edit). Magenta chroma + chroma_key."
+                "turn* last = left-facing exit rest (AI edit). Magenta chroma + chroma_key. "
+                "swim1 mids = AI two-pass cruise (base=identity only; no warp_base); "
+                "swim1_4 softens from prior down-stroke."
             ),
         },
         "tags": [
