@@ -33,7 +33,7 @@ import urllib.request
 from io import BytesIO
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 API = "https://api.x.ai/v1/images"
@@ -59,21 +59,20 @@ IDLE_SHEET_FRAMES = sum(v["frames"] for v in IDLE_VARIANTS)
 SWIM_SHEET_FRAMES = sum(v["frames"] for v in SWIM_VARIANTS)
 TURN_SHEET_FRAMES = sum(v["frames"] for v in TURN_VARIANTS)
 
-# Edit + base prompts ask for cut-out sprites (clean alpha). No chroma screen.
+CHROMA = (255, 0, 255)
+# Model often emits impure hot-pink screens (~#E8019F), not perfect #FF00FF.
+# Key via edge flood-fill so rose/coral body paint is not punched out.
+CHROMA_TOL = 48
+CHROMA_G_MAX = 72
 NO_TEXT = (
     " Absolutely no text, letters, numbers, captions, labels, watermarks, or UI "
-    "anywhere in the image. Only the fish sprite — already cut out with a fully "
-    "transparent background (clean alpha, fish only; no solid backdrop, no chroma key)."
+    "anywhere in the image. Only the fish sprite on solid pure magenta #FF00FF."
 )
 # Appended to every idle/swim frame so tags never flip mid-loop.
 FACE_RIGHT_LOCK = (
     " ORIENTATION LOCK: full side view facing RIGHT only — head and snout on the "
     "RIGHT side of the frame, tail on the LEFT. Do NOT mirror, flip, face left, "
     "or show a frontal/three-quarter turn. Keep the same facing as the reference."
-)
-TRANSPARENT_BG = (
-    " Transparent background (PNG alpha cut-out of the fish only; no solid fill, "
-    "no magenta/pink/green screen)."
 )
 
 SPECIES_PRESETS: dict[str, tuple[str, str, str]] = {
@@ -85,19 +84,18 @@ SPECIES_PRESETS: dict[str, tuple[str, str, str]] = {
         "dark lateral blotches, oversized jaw, spiny then soft dorsal fins, "
         "forked caudal fin, visible eye with dark iris. Hard chunky pixels, limited "
         "palette (~24 colors), crisp 1-pixel outline, no anti-aliasing, no blur, "
-        "no photorealism. Already cut out on a fully transparent background "
-        "(clean alpha, fish only — no solid backdrop).",
+        "no photorealism. Flat solid pure magenta #FF00FF background (chroma key).",
     ),
     "trout": (
         "rainbow trout",
         "trout-ai",
         "16-bit era indie game pixel art sprite of one adult rainbow trout "
         "(Oncorhynchus mykiss). Opaque silvery-olive body with a rose/coral lateral "
-        "stripe, small dark spots on back and dorsal/caudal fins, soft adipose fin "
-        "hint, forked tail. Body fill must stay opaque (no holes). Hard chunky "
-        "pixels, limited palette (~24 colors), crisp 1-pixel outline, no "
-        "anti-aliasing. Already cut out on a fully transparent background "
-        "(clean alpha, fish only — no solid backdrop).",
+        "stripe (NOT pure magenta #FF00FF — that color is background only), small dark "
+        "spots on back and dorsal/caudal fins, soft adipose fin hint, forked tail. "
+        "Body fill must stay opaque (no holes). Hard chunky pixels, limited palette "
+        "(~24 colors), crisp 1-pixel outline, no anti-aliasing. Flat solid pure magenta "
+        "#FF00FF background (chroma key).",
     ),
     "shark": (
         "reef shark",
@@ -106,8 +104,7 @@ SPECIES_PRESETS: dict[str, tuple[str, str, str]] = {
         "Sleek grey dorsal fading to white belly, pointed snout, tall triangular "
         "dorsal fin, crescent caudal fin, visible eye, no cartoon smile. Hard chunky "
         "pixels, limited palette (~24 colors), crisp 1-pixel outline, no anti-aliasing. "
-        "Already cut out on a fully transparent background "
-        "(clean alpha, fish only — no solid backdrop).",
+        "Flat solid pure magenta #FF00FF background (chroma key).",
     ),
 }
 
@@ -174,10 +171,9 @@ def edit(
     aspect_ratio: str = "2:1",
     quality: str = "medium",
 ) -> Image.Image:
-    # PNG preserves the cut-out alpha on kept base.png (JPEG would flatten to black).
     buf = BytesIO()
-    image.convert("RGBA").save(buf, format="PNG", optimize=True)
-    data_url = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    image.convert("RGB").save(buf, format="JPEG", quality=92)
+    data_url = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
     body = {
         "model": MODEL,
         "prompt": prompt,
@@ -198,27 +194,39 @@ def edit(
         return Image.open(BytesIO(r.read())).convert("RGBA")
 
 
-def clear_solid_backdrop(img: Image.Image) -> Image.Image:
-    """Edge-flood clear flat white/black fills the edit API often returns opaque.
+def is_chroma_bg(r: int, g: int, b: int) -> bool:
+    """Magenta / hot-pink screen colors (incl. impure model output).
 
-    Not a chroma key: no magenta/lime/pink screen matching. If the sprite already
-    has transparency, existing alpha holes stay; only edge-connected near-white /
-    near-black (or already-transparent) pixels are cleared.
+    Rejects silver/grey (g high) and peach/coral body paint (g mid, lower B).
     """
+    if g > CHROMA_G_MAX:
+        return False
+    if r < 150:
+        return False
+    # Near-pure #FF00FF
+    if abs(r - 255) <= CHROMA_TOL and abs(b - 255) <= CHROMA_TOL:
+        return True
+    # Impure fuchsia/hot-pink screens (e.g. #E8019F): high R, low G, elevated B
+    if b >= 90 and r >= 180 and (r + b) > (2 * g + 100) and (r - g) >= 120:
+        return True
+    return False
+
+
+def chroma_key(img: Image.Image) -> Image.Image:
+    """Remove screen BG via edge flood-fill — keep enclosed fish body (incl. rose)."""
     from collections import deque
 
     rgba = img.convert("RGBA")
     px = rgba.load()
     w, h = rgba.size
 
-    def is_backdrop(r: int, g: int, b: int, a: int) -> bool:
+    def is_bg_pixel(r: int, g: int, b: int, a: int) -> bool:
         if a < 8:
             return True
-        # Flat white / near-white studio fill (not cream belly midtones).
-        if r >= 250 and g >= 250 and b >= 250:
+        if is_chroma_bg(r, g, b):
             return True
-        # Flat black fill some edits use instead of alpha.
-        if r <= 6 and g <= 6 and b <= 6:
+        # Near-white spill only (not trout silver mid-greys)
+        if r >= 252 and g >= 252 and b >= 252:
             return True
         return False
 
@@ -230,7 +238,7 @@ def clear_solid_backdrop(img: Image.Image) -> Image.Image:
         if seen[i]:
             return
         r, g, b, a = px[x, y]
-        if not is_backdrop(r, g, b, a):
+        if not is_bg_pixel(r, g, b, a):
             return
         seen[i] = 1
         q.append((x, y))
@@ -253,6 +261,19 @@ def clear_solid_backdrop(img: Image.Image) -> Image.Image:
             enqueue(x, y - 1)
         if y + 1 < h:
             enqueue(x, y + 1)
+
+    # Soft fringe: only clear remaining chroma-like pixels that touch transparency
+    alpha = rgba.split()[-1]
+    inv = Image.eval(alpha, lambda v: 255 - v)
+    grow = inv.filter(ImageFilter.MaxFilter(3))
+    grow_px = grow.load()
+    px = rgba.load()
+    for y in range(h):
+        for x in range(w):
+            if grow_px[x, y] > 200:
+                r, g, b, a = px[x, y]
+                if a and is_chroma_bg(r, g, b):
+                    px[x, y] = (0, 0, 0, 0)
     return rgba
 
 
@@ -316,12 +337,10 @@ def fit_frame(
     *,
     face_right: bool = False,
 ) -> Image.Image:
-    # Prefer model alpha; if edits return opaque white/black fills, strip those
-    # via edge flood (not chroma-key). Then bbox + NEAREST pack.
-    framed = clear_solid_backdrop(img)
+    keyed = chroma_key(img)
     if face_right:
-        framed = force_facing_right(framed)
-    cropped = framed.crop(bbox_opaque(framed))
+        keyed = force_facing_right(keyed)
+    cropped = keyed.crop(bbox_opaque(keyed))
     margin = max(1, min(fw, fh) // 16)
     max_w, max_h = fw - 2 * margin, fh - 2 * margin
     scale = min(max_w / cropped.width, max_h / cropped.height)
@@ -351,9 +370,8 @@ def generic_base_style(species_name: str, extra: str | None) -> str:
     return (
         f"16-bit era indie game pixel art sprite of one adult {species_name}."
         f"{extra_bit} Hard chunky pixels, limited palette (~24 colors), crisp "
-        "1-pixel outline, no anti-aliasing, no photorealism. Already cut out on a "
-        "fully transparent background (clean alpha, fish only). No text, watermark, "
-        "shadow, water, or extras."
+        "1-pixel outline, no anti-aliasing, no photorealism. Flat solid pure magenta "
+        "#FF00FF background (chroma key). No text, watermark, shadow, water, or extras."
     )
 
 
@@ -468,93 +486,93 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
     jobs: list[tuple[str, str]] = []
 
     # --- idle1 (4) closed ---
-    jobs.append(("idle1_0", f"Edit into MASTER {n}" + NO_TEXT))
+    jobs.append(("idle1_0", f"Edit into MASTER {n} Magenta #FF00FF background." + NO_TEXT))
     jobs.append(
         (
             "idle1_1",
             f"Idle1 variant of {fish}: facing RIGHT, slight dorsal lift, mouth CLOSED, "
-            "near-neutral." + NO_TEXT,
+            "near-neutral. Magenta #FF00FF." + NO_TEXT,
         )
     )
     jobs.append(
         (
             "idle1_2",
-            f"Idle1 variant of {fish}: facing RIGHT, pectoral tip down, mouth CLOSED."
-            + NO_TEXT,
+            f"Idle1 variant of {fish}: facing RIGHT, pectoral tip down, mouth CLOSED. "
+            "Magenta #FF00FF." + NO_TEXT,
         )
     )
     jobs.append(
         (
             "idle1_3",
-            f"Idle1 variant of {fish}: facing RIGHT, settle toward neutral, mouth CLOSED."
-            + NO_TEXT,
+            f"Idle1 variant of {fish}: facing RIGHT, settle toward neutral, mouth CLOSED. "
+            "Magenta #FF00FF." + NO_TEXT,
         )
     )
 
     # --- idle2 (6) open-close ---
     jobs.append(
-        ("idle2_0", f"CRITICAL: idle2 start MUST MATCH master neutral. {n}" + NO_TEXT)
+        ("idle2_0", f"CRITICAL: idle2 start MUST MATCH master neutral. {n} Magenta #FF00FF." + NO_TEXT)
     )
     jobs.append(
         (
             "idle2_1",
-            f"Idle2 mouth cycle: {fish} facing RIGHT, jaw beginning to open."
+            f"Idle2 mouth cycle: {fish} facing RIGHT, jaw beginning to open. Magenta #FF00FF."
             + NO_TEXT,
         )
     )
     jobs.append(
         (
             "idle2_2",
-            f"Idle2 mouth cycle: {fish} facing RIGHT, mouth OPEN mid." + NO_TEXT,
+            f"Idle2 mouth cycle: {fish} facing RIGHT, mouth OPEN mid. Magenta #FF00FF." + NO_TEXT,
         )
     )
     jobs.append(
         (
             "idle2_3",
-            f"Idle2 mouth cycle: {fish} facing RIGHT, mouth wide open briefly."
+            f"Idle2 mouth cycle: {fish} facing RIGHT, mouth wide open briefly. Magenta #FF00FF."
             + NO_TEXT,
         )
     )
     jobs.append(
         (
             "idle2_4",
-            f"Idle2 mouth cycle: {fish} facing RIGHT, mouth closing." + NO_TEXT,
+            f"Idle2 mouth cycle: {fish} facing RIGHT, mouth closing. Magenta #FF00FF." + NO_TEXT,
         )
     )
     jobs.append(
         (
             "idle2_5",
-            f"CRITICAL: idle2 end returns to neutral (mouth CLOSED). {n}" + NO_TEXT,
+            f"CRITICAL: idle2 end returns to neutral (mouth CLOSED). {n} Magenta #FF00FF." + NO_TEXT,
         )
     )
 
     # --- idle3 (4) closed fin flick ---
     jobs.append(
-        ("idle3_0", f"CRITICAL: idle3 start MUST MATCH master neutral. {n}" + NO_TEXT)
+        ("idle3_0", f"CRITICAL: idle3 start MUST MATCH master neutral. {n} Magenta #FF00FF." + NO_TEXT)
     )
     jobs.append(
         (
             "idle3_1",
-            f"Idle3 fin idle: {fish} facing RIGHT, mouth CLOSED, soft dorsal wave."
+            f"Idle3 fin idle: {fish} facing RIGHT, mouth CLOSED, soft dorsal wave. Magenta #FF00FF."
             + NO_TEXT,
         )
     )
     jobs.append(
         (
             "idle3_2",
-            f"Idle3 fin idle: {fish} facing RIGHT, mouth CLOSED, pectoral flick."
+            f"Idle3 fin idle: {fish} facing RIGHT, mouth CLOSED, pectoral flick. Magenta #FF00FF."
             + NO_TEXT,
         )
     )
     jobs.append(
-        ("idle3_3", f"Idle3 settle to neutral, mouth CLOSED. {n}" + NO_TEXT)
+        ("idle3_3", f"Idle3 settle to neutral, mouth CLOSED. {n} Magenta #FF00FF." + NO_TEXT)
     )
 
     # --- swim1 (6) cruise — facing must stay RIGHT for every local frame ---
     jobs.append(
         (
             "swim1_0",
-            f"CRITICAL: swim1 start = master neutral (no wag yet). {n}"
+            f"CRITICAL: swim1 start = master neutral (no wag yet). {n} Magenta #FF00FF."
             + FACE_RIGHT_LOCK
             + NO_TEXT,
         )
@@ -562,7 +580,7 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
     jobs.append(
         (
             "swim1_1",
-            f"Swim1 cruise: {fish} facing RIGHT, mild caudal UP, slight S-curve."
+            f"Swim1 cruise: {fish} facing RIGHT, mild caudal UP, slight S-curve. Magenta #FF00FF."
             + FACE_RIGHT_LOCK
             + NO_TEXT,
         )
@@ -570,7 +588,7 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
     jobs.append(
         (
             "swim1_2",
-            f"Swim1 cruise: {fish} facing RIGHT, caudal mid-up."
+            f"Swim1 cruise: {fish} facing RIGHT, caudal mid-up. Magenta #FF00FF."
             + FACE_RIGHT_LOCK
             + NO_TEXT,
         )
@@ -578,7 +596,7 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
     jobs.append(
         (
             "swim1_3",
-            f"Swim1 cruise: {fish} facing RIGHT, caudal mildly DOWN."
+            f"Swim1 cruise: {fish} facing RIGHT, caudal mildly DOWN. Magenta #FF00FF."
             + FACE_RIGHT_LOCK
             + NO_TEXT,
         )
@@ -586,7 +604,7 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
     jobs.append(
         (
             "swim1_4",
-            f"Swim1 cruise: {fish} facing RIGHT, caudal mid-down returning."
+            f"Swim1 cruise: {fish} facing RIGHT, caudal mid-down returning. Magenta #FF00FF."
             + FACE_RIGHT_LOCK
             + NO_TEXT,
         )
@@ -594,7 +612,7 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
     jobs.append(
         (
             "swim1_5",
-            f"CRITICAL: swim1 end returns to master neutral. {n}"
+            f"CRITICAL: swim1 end returns to master neutral. {n} Magenta #FF00FF."
             + FACE_RIGHT_LOCK
             + NO_TEXT,
         )
@@ -604,7 +622,7 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
     jobs.append(
         (
             "swim2_0",
-            f"CRITICAL: swim2 start MUST MATCH master neutral. {n}"
+            f"CRITICAL: swim2 start MUST MATCH master neutral. {n} Magenta #FF00FF."
             + FACE_RIGHT_LOCK
             + NO_TEXT,
         )
@@ -613,7 +631,7 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
         (
             "swim2_1",
             f"Swim2 DEEP wag (different from cruise): {fish} facing RIGHT, STRONG caudal UP, "
-            "pronounced S-curve, body pitched slightly."
+            "pronounced S-curve, body pitched slightly. Magenta #FF00FF."
             + FACE_RIGHT_LOCK
             + NO_TEXT,
         )
@@ -621,7 +639,7 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
     jobs.append(
         (
             "swim2_2",
-            f"Swim2 DEEP wag: {fish} facing RIGHT, caudal extreme UP, body arched."
+            f"Swim2 DEEP wag: {fish} facing RIGHT, caudal extreme UP, body arched. Magenta #FF00FF."
             + FACE_RIGHT_LOCK
             + NO_TEXT,
         )
@@ -629,7 +647,8 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
     jobs.append(
         (
             "swim2_3",
-            f"Swim2 DEEP wag: {fish} facing RIGHT, STRONG caudal DOWN, opposite S-curve."
+            f"Swim2 DEEP wag: {fish} facing RIGHT, STRONG caudal DOWN, opposite S-curve. "
+            "Magenta #FF00FF."
             + FACE_RIGHT_LOCK
             + NO_TEXT,
         )
@@ -637,7 +656,8 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
     jobs.append(
         (
             "swim2_4",
-            f"Swim2 DEEP wag: {fish} facing RIGHT, caudal mid-down returning from deep stroke."
+            f"Swim2 DEEP wag: {fish} facing RIGHT, caudal mid-down returning from deep stroke. "
+            "Magenta #FF00FF."
             + FACE_RIGHT_LOCK
             + NO_TEXT,
         )
@@ -645,7 +665,7 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
     jobs.append(
         (
             "swim2_5",
-            f"CRITICAL: swim2 end returns to master neutral. {n}"
+            f"CRITICAL: swim2 end returns to master neutral. {n} Magenta #FF00FF."
             + FACE_RIGHT_LOCK
             + NO_TEXT,
         )
@@ -653,70 +673,66 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
 
     # --- turn1 (5) standard ---
     jobs.append(
-        ("turn1_0", f"CRITICAL: turn1 START = master neutral. {n}" + NO_TEXT)
+        ("turn1_0", f"CRITICAL: turn1 START = master neutral. {n} Magenta #FF00FF." + NO_TEXT)
     )
     jobs.append(
         (
             "turn1_1",
-            f"Turn1 SE three-quarter toward camera: {fish}, foreshortened."
+            f"Turn1 SE three-quarter toward camera: {fish}, foreshortened. Magenta #FF00FF."
             + NO_TEXT,
         )
     )
     jobs.append(
-        ("turn1_2", f"Turn1 FRONT VIEW head-on: {fish}." + NO_TEXT)
+        ("turn1_2", f"Turn1 FRONT VIEW head-on: {fish}. Magenta #FF00FF." + NO_TEXT)
     )
     jobs.append(
-        ("turn1_3", f"Turn1 SW three-quarter left-ish: {fish}." + NO_TEXT)
+        ("turn1_3", f"Turn1 SW three-quarter left-ish: {fish}. Magenta #FF00FF." + NO_TEXT)
     )
     jobs.append(
         (
             "turn1_4",
             f"CRITICAL: turn1 END = EXIT NEUTRAL facing LEFT, body level, fins relaxed "
-            f"(mirror of master rest). Same {fish} identity." + NO_TEXT,
+            f"(mirror of master rest). Same {fish} identity. Magenta #FF00FF." + NO_TEXT,
         )
     )
 
     # --- turn2 (5) banked / tight roll (distinct from turn1) ---
     jobs.append(
-        ("turn2_0", f"CRITICAL: turn2 START = master neutral. {n}" + NO_TEXT)
+        ("turn2_0", f"CRITICAL: turn2 START = master neutral. {n} Magenta #FF00FF." + NO_TEXT)
     )
     jobs.append(
         (
             "turn2_1",
             f"Turn2 BANKED roll (different from turn1): {fish} tipping/banking hard toward "
-            "camera, dorsal leaning, foreshortened." + NO_TEXT,
+            "camera, dorsal leaning, foreshortened. Magenta #FF00FF." + NO_TEXT,
         )
     )
     jobs.append(
         (
             "turn2_2",
-            f"Turn2 BANKED: {fish} near head-on but rolled/tilted, dorsal offset."
+            f"Turn2 BANKED: {fish} near head-on but rolled/tilted, dorsal offset. Magenta #FF00FF."
             + NO_TEXT,
         )
     )
     jobs.append(
         (
             "turn2_3",
-            f"Turn2 BANKED: {fish} rolling out to left, still tilted, SW three-quarter."
-            + NO_TEXT,
+            f"Turn2 BANKED: {fish} rolling out to left, still tilted, SW three-quarter. "
+            "Magenta #FF00FF." + NO_TEXT,
         )
     )
     jobs.append(
         (
             "turn2_4",
             f"CRITICAL: turn2 END = EXIT NEUTRAL facing LEFT (same exit rest as turn1). "
-            f"Same {fish} identity." + NO_TEXT,
+            f"Same {fish} identity. Magenta #FF00FF." + NO_TEXT,
         )
     )
-    # Orientation lock + transparent cut-out suffix on every pose edit.
+    # Ensure every idle/swim prompt carries the orientation lock (idempotent).
     locked: list[tuple[str, str]] = []
     for name, prompt in jobs:
         if (name.startswith("idle") or name.startswith("swim")) and FACE_RIGHT_LOCK not in prompt:
             prompt = prompt + FACE_RIGHT_LOCK
-        if TRANSPARENT_BG not in prompt:
-            prompt = prompt + TRANSPARENT_BG
-        if NO_TEXT not in prompt:
-            prompt = prompt + NO_TEXT
         locked.append((name, prompt))
     return locked
 
