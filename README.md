@@ -38,7 +38,7 @@ Missing key, network errors, or unclear photos fall back to manual species entry
 | `EXPO_PUBLIC_API_URL`        | Client                                         | Absolute base URL for native/device (e.g. `http://192.168.1.10:8081`). Optional on web / when relative fetch works |
 | `FISH_ATLAS_RESOLUTION`      | Server                                         | On-demand atlas generation size (default `96x48`). Single size only                                              |
 | `EXPO_PUBLIC_FISH_ATLAS_RESOLUTION` | Client                                  | Client scale defaults (default `96x48`)                                                                          |
-| `FISH_ATLAS_GENERATOR`       | Server                                         | `lab` (default, xAI + lab Python) or `procedural` (fast synthetic atlas for local tests)                         |
+| `FISH_ATLAS_GENERATOR`       | Server                                         | `lab` (default, xAI + Node lab script) or `procedural` (fast synthetic atlas)                                    |
 
 ```sh
 cp .env.example .env
@@ -121,10 +121,11 @@ To serve an **exported** production bundle locally for testing: `npx expo export
 | Aquarium load | Reads those file URIs via `loadResidentAtlas` — **no** generate call |
 | Optional GET | `GET /api/fish-atlas?catchId=…&file=json\|png` (server `.generated/atlases/<catchId>/`) |
 | Config | `FISH_ATLAS_RESOLUTION` (default `96x48`), `FISH_ATLAS_GENERATOR` (`lab` \| `procedural`) |
+| Entrypoint | `node scripts/generate-fish-atlas-on-demand.mjs` (lab → `scripts/generate-ai-fish-sheets.mjs`) |
 
 ## Stack notes
 
 - Data: `src/data/` (`db.ts`, `catches.ts`, `aquarium.ts`, `aquarium-atlases.ts`, `catch-photos.ts`)
 - Species ID: client `src/services/speciesId.ts` → server `POST /api/identify-species` → Grok
 - Aquarium: `src/components/aquarium/*` + `src/hooks/use-swimming-fish.ts` (Aseprite player from pixel-fish lab)
-- On-demand generator: `scripts/generate-fish-atlas-on-demand.py` (lab or procedural)
+- On-demand generator (Node, **no Python**): `scripts/generate-fish-atlas-on-demand.mjs` + `sharp`

@@ -246,11 +246,12 @@ export async function generateFishAnimation(
   const outDir = path.join(generatedAtlasRoot(), catchId);
   await fs.mkdir(outDir, { recursive: true });
 
-  const script = path.join(repoRoot(), 'scripts', 'generate-fish-atlas-on-demand.py');
+  const script = path.join(repoRoot(), 'scripts', 'generate-fish-atlas-on-demand.mjs');
   const timeoutMs = generator === 'procedural' ? 60_000 : 20 * 60_000;
+  const nodeBin = process.env.FISH_ATLAS_NODE?.trim() || process.execPath;
 
   await runProcess(
-    process.env.FISH_ATLAS_PYTHON?.trim() || 'python3',
+    nodeBin,
     [
       script,
       '--species',
