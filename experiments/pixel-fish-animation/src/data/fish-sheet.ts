@@ -22,7 +22,7 @@ import type {
  * Layout (meta.frameTags / pack-aseprite-atlas.py):
  *   idle1  frames 0–3   (4, mouth closed micro-motion)
  *   idle2  frames 4–9   (6, stay-in-place idle with mouth cycle)
- *   swim1  frames 10–15 (6, small cruise)
+ *   swim1  frames 10–15 (6, cruise caudal wag / S-curve)
  *   swim2  frames 16–21 (6, deep wag)
  *   turn1  frames 22–26 (5, standard)
  *   turn2  frames 27–31 (5, banked)

@@ -27,7 +27,7 @@
       "id": "swim1",
       "frameCount": 6,
       "duration": 100,
-      "label": "small cruise S-curve"
+      "label": "cruise caudal wag / S-curve"
     },
     {
       "id": "swim2",
@@ -60,10 +60,10 @@
     "idle2_4": "edit",
     "idle2_5": "copy_base",
     "swim1_0": "copy_base",
-    "swim1_1": "edit",
-    "swim1_2": "edit",
-    "swim1_3": "edit",
-    "swim1_4": "edit",
+    "swim1_1": "warp_base",
+    "swim1_2": "warp_base",
+    "swim1_3": "warp_base",
+    "swim1_4": "warp_base",
     "swim1_5": "copy_base",
     "swim2_0": "copy_base",
     "swim2_1": "edit",

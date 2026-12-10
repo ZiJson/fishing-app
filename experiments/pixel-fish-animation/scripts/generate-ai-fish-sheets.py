@@ -51,7 +51,7 @@ RESOLUTIONS = [(32, 16), (48, 24), (64, 32), (96, 48)]
 ATLAS_TAGS: list[dict] = [
     {"id": "idle1", "frames": 4, "mouth": "closed", "label": "closed mouth micro-motion", "duration": 125},
     {"id": "idle2", "frames": 6, "mouth": "open-close", "label": "idle with mouth cycle", "duration": 125},
-    {"id": "swim1", "frames": 6, "label": "small cruise S-curve", "duration": 100},
+    {"id": "swim1", "frames": 6, "label": "cruise caudal wag / S-curve", "duration": 100},
     {"id": "swim2", "frames": 6, "label": "deep / aggressive wag", "duration": 83},
     {"id": "turn1", "frames": 5, "label": "standard SE→front→SW", "duration": 120},
     {"id": "turn2", "frames": 5, "label": "banked / tight roll", "duration": 110},
@@ -88,8 +88,10 @@ TAG_LAWS: dict[str, str] = {
         "and close across frames."
     ),
     "swim1": (
-        "TAG LAW swim1: Gentle cruise. Mild caudal + soft S-curve. Facing RIGHT. Mouth closed. "
-        "Amplitude SMALL — not deep wag."
+        "TAG LAW swim1: CRUISE SWIM with READABLE caudal wag. The tail AND rear body MUST "
+        "bend into a clear S-curve — silhouette change must survive tiny pixel-art downscale. "
+        "Facing RIGHT. Mouth CLOSED. NEVER look like idle1 (idle = straight body + micro fins "
+        "only). swim1 = real propulsive cruise stroke. Keep amplitude below swim2 extremes."
     ),
     "swim2": (
         "TAG LAW swim2: Aggressive deep wag. Strong caudal extremes + pronounced S. "
@@ -108,7 +110,10 @@ TAG_LAWS: dict[str, str] = {
 TAG_MUST_NOT: dict[str, str] = {
     "idle1": "open mouth; jaw drop; swim S-curve; travel; turn; extreme fin pose",
     "idle2": "swim wag; turn; travel; extreme body S-curve",
-    "swim1": "extreme caudal; deep wag; open mouth wide; turn; travel out of place",
+    "swim1": (
+        "idle-only micro-motion; straight motionless body/tail; looking like idle1; "
+        "open mouth wide; turn; travel out of place; swim2-level extreme deep wag"
+    ),
     "swim2": "tiny cruise-only motion; open mouth wide; turn",
     "turn1": "heavy roll/bank; spin; open mouth; leaving the SE→front→SW path",
     "turn2": "flat yaw-only turn identical to turn1; open mouth",
@@ -132,14 +137,24 @@ IDENTITY_CARDS: dict[str, str] = {
 }
 
 
+# swim1 mid-frame caudal S amplitudes as fraction of opaque bbox height.
+# Positive = rear body / tail shifts UP; negative = DOWN. Sized to read at 96×48.
+SWIM1_WARP_AMPS: dict[int, float] = {
+    1: 0.20,
+    2: 0.30,
+    3: -0.26,
+    4: -0.12,
+}
+
+
 @dataclass(frozen=True)
 class PoseFrame:
-    """One atlas frame: copy base or edit with a short TAG-LAW prompt."""
+    """One atlas frame: copy base, AI edit, or deterministic swim warp."""
 
     name: str
     tag: str
     local_i: int
-    mode: str  # "copy_base" | "edit"
+    mode: str  # "copy_base" | "edit" | "warp_base"
     delta: str
     ref: str  # "base" | "prev" — edit source image
 
@@ -281,6 +296,144 @@ def is_chroma_bg(r: int, g: int, b: int) -> bool:
     return False
 
 
+def is_cream_belly(r: int, g: int, b: int) -> bool:
+    """Bass/trout cream–ivory belly paint (must not be fringe-stripped)."""
+    if r < 165 or g < 145:
+        return False
+    # G tracks R; B not magenta-elevated; modest warm sat
+    if abs(r - g) > 45 or g < b - 5 or (r - b) > 95:
+        return False
+    # Avoid pink: cream keeps G clearly in the warm-white band with B trailing
+    mx = max(r, g, b)
+    mn = min(r, g, b)
+    if mx <= 0:
+        return False
+    sat = (mx - mn) / mx
+    if sat > 0.42:
+        return False
+    return True
+
+
+def is_eye_orange(r: int, g: int, b: int) -> bool:
+    """Amber/orange iris pixels (must not be fringe-stripped)."""
+    if r < 170 or b > 130 or g > 200:
+        return False
+    if (r - g) < 15 or (r - b) < 55:
+        return False
+    # Orange/amber: R dominant, G mid, B low
+    return g >= 60 and g <= 190
+
+
+def is_fringe_spill(r: int, g: int, b: int) -> bool:
+    """Edge-adjacent pink/magenta/peach chroma spill (not cream belly / eye orange).
+
+    Broader than is_chroma_bg: catches dark impure magenta leftovers and pale pink
+    blends that survive the flood-fill but still rim the silhouette.
+    """
+    if is_cream_belly(r, g, b) or is_eye_orange(r, g, b):
+        return False
+    if is_chroma_bg(r, g, b):
+        return True
+    magenta_dir = (r + b) - (2 * g)
+    # Strong magenta/fuchsia incl. dark screen leftovers (e.g. #32001E)
+    if (
+        magenta_dir >= 50
+        and (r - g) >= 25
+        and (b - g) >= 15
+        and r >= 40
+        and b >= 25
+        and (g <= 40 or magenta_dir >= 80)
+    ):
+        return True
+    # Hot pink / rose leftovers
+    if (
+        r >= 120
+        and b >= 70
+        and g <= 110
+        and (r - g) >= 45
+        and magenta_dir >= 60
+    ):
+        return True
+    # Pale pink / peach chroma blend (R lifts, B stays with R — not olive/tan)
+    if (
+        r >= 140
+        and g >= 70
+        and b >= 95
+        and (r - g) >= 40
+        and b >= g - 5
+        and not (g > b + 20 and b < 110)
+    ):
+        return True
+    return False
+
+
+def strip_edge_fringe(img: Image.Image, *, grow: int = 3) -> Image.Image:
+    """Clear fringe-spill pixels that touch (or sit next to) transparency."""
+    rgba = img.convert("RGBA")
+    w, h = rgba.size
+    alpha = rgba.split()[-1]
+    inv = Image.eval(alpha, lambda v: 255 - v)
+    # Odd kernel size required by MaxFilter
+    k = grow if grow % 2 == 1 else grow + 1
+    halo = inv.filter(ImageFilter.MaxFilter(k))
+    halo_px = halo.load()
+    px = rgba.load()
+    for y in range(h):
+        for x in range(w):
+            if halo_px[x, y] <= 200:
+                continue
+            r, g, b, a = px[x, y]
+            if a and is_fringe_spill(r, g, b):
+                px[x, y] = (0, 0, 0, 0)
+    return rgba
+
+
+def apply_caudal_s_curve(img: Image.Image, amplitude: float) -> Image.Image:
+    """Deterministic cruise S-curve on a magenta-BG sprite (rear/tail vertical bend).
+
+    Fish faces RIGHT (snout = high x, caudal = low x). amplitude is a signed
+    fraction of opaque bbox height (positive = caudal tip shifts UP). Head stays
+    put; mid→peduncle→caudal get a smooth vertical shift so swim1 reads vs idle
+    after NEAREST pack to 96×48. AI edits often ignore wag prompts; this path
+    guarantees silhouette change.
+    """
+    import math
+
+    rgba = img.convert("RGBA")
+    # Work on keyed fish so we don't bend the magenta screen.
+    keyed = chroma_key(rgba)
+    box = keyed.split()[-1].getbbox()
+    if not box or abs(amplitude) < 1e-6:
+        return rgba
+    l, t, r, b = box
+    bw, bh = max(1, r - l), max(1, b - t)
+    max_shift = amplitude * bh
+    src = keyed.load()
+    out = Image.new("RGBA", keyed.size, (255, 0, 255, 255))
+    dst = out.load()
+    # Rear (caudal) 55% participates; ease-in from mid-body toward TAIL (low x).
+    hinge_x = l + int(bw * 0.55)
+    for y in range(keyed.height):
+        for x in range(keyed.width):
+            r0, g0, b0, a0 = src[x, y]
+            if a0 < 8:
+                continue
+            if x >= hinge_x:
+                # Head / forebody locked
+                dst[x, y] = (r0, g0, b0, 255)
+                continue
+            # 0 at hinge_x → 1 at caudal tip (l)
+            u = (hinge_x - x) / max(1, hinge_x - l)
+            # Smoothstep * slight secondary hump = soft S through rear body
+            s = u * u * (3 - 2 * u)
+            s = s * (0.85 + 0.15 * math.sin(u * math.pi))
+            shift = int(round(max_shift * s))
+            ny = y - shift  # minus → UP when amplitude > 0
+            if 0 <= ny < keyed.height:
+                dst[x, ny] = (r0, g0, b0, 255)
+    return out
+
+
 def chroma_key(img: Image.Image) -> Image.Image:
     """Remove screen BG via edge flood-fill — keep enclosed fish body (incl. rose)."""
     from collections import deque
@@ -331,19 +484,8 @@ def chroma_key(img: Image.Image) -> Image.Image:
         if y + 1 < h:
             enqueue(x, y + 1)
 
-    # Soft fringe: only clear remaining chroma-like pixels that touch transparency
-    alpha = rgba.split()[-1]
-    inv = Image.eval(alpha, lambda v: 255 - v)
-    grow = inv.filter(ImageFilter.MaxFilter(3))
-    grow_px = grow.load()
-    px = rgba.load()
-    for y in range(h):
-        for x in range(w):
-            if grow_px[x, y] > 200:
-                r, g, b, a = px[x, y]
-                if a and is_chroma_bg(r, g, b):
-                    px[x, y] = (0, 0, 0, 0)
-    return rgba
+    # Soft fringe: edge-adjacent pink/magenta/peach spill only (not cream / eye)
+    return strip_edge_fringe(rgba, grow=5)
 
 
 def facing_hint(img: Image.Image) -> str | None:
@@ -418,7 +560,8 @@ def fit_frame(
     scaled = cropped.resize((nw, nh), Image.Resampling.NEAREST)
     canvas = Image.new("RGBA", (fw, fh), (0, 0, 0, 0))
     canvas.alpha_composite(scaled, ((fw - nw) // 2, (fh - nh) // 2))
-    return canvas
+    # Second fringe pass at output resolution (NN can re-expose spill rims)
+    return strip_edge_fringe(canvas, grow=3)
 
 
 def assemble_sheet(frames: list[Image.Image], fw: int, fh: int) -> Image.Image:
@@ -622,38 +765,40 @@ def pose_plan(fish: str) -> list[PoseFrame]:
             "base",
         ),
         PoseFrame("idle2_5", "idle2", 5, "copy_base", "= base, mouth CLOSED", "base"),
-        # --- swim1 (6): small cruise ---
+        # --- swim1 (6): cruise wag (must read vs idle) ---
+        # Mid frames use deterministic caudal S warp from base — AI edits kept collapsing
+        # to idle micro-motion; warp amplitudes are tuned to survive 96×48 pack.
         PoseFrame("swim1_0", "swim1", 0, "copy_base", "= base (no wag yet)", "base"),
         PoseFrame(
             "swim1_1",
             "swim1",
             1,
-            "edit",
-            "Tail slightly UP, mild soft S-curve. Amplitude SMALL.",
+            "warp_base",
+            "Warp caudal UP (~0.20·h) — readable cruise S, not idle.",
             "base",
         ),
         PoseFrame(
             "swim1_2",
             "swim1",
             2,
-            "edit",
-            "Tail mid-up, gentle cruise S. Still SMALL amplitude.",
+            "warp_base",
+            "Peak cruise UP warp (~0.30·h) — clear S vs idle; milder than swim2.",
             "base",
         ),
         PoseFrame(
             "swim1_3",
             "swim1",
             3,
-            "edit",
-            "Tail slightly DOWN, soft opposite S. SMALL amplitude.",
+            "warp_base",
+            "Opposite DOWN warp (~-0.26·h) — reverse S, obvious wag vs idle.",
             "base",
         ),
         PoseFrame(
             "swim1_4",
             "swim1",
             4,
-            "edit",
-            "Tail returning toward center from mild stroke.",
+            "warp_base",
+            "Return DOWN warp (~-0.12·h) — still offset from idle rest.",
             "base",
         ),
         PoseFrame("swim1_5", "swim1", 5, "copy_base", "= base return", "base"),
@@ -771,6 +916,8 @@ def pose_jobs(fish: str) -> list[tuple[str, str]]:
     for frame in pose_plan(fish):
         if frame.mode == "copy_base":
             out.append((frame.name, f"[COPY_BASE] {frame.delta}"))
+        elif frame.mode == "warp_base":
+            out.append((frame.name, f"[WARP_BASE] {frame.delta}"))
         else:
             out.append((frame.name, build_edit_prompt(fish, frame)))
     return out
@@ -886,11 +1033,17 @@ def run_generation(
     )
     copy_n = sum(1 for f in plan if f.mode == "copy_base")
     edit_n = sum(1 for f in plan if f.mode == "edit")
-    print(f"anchors: copy_base={copy_n} edit={edit_n}")
+    warp_n = sum(1 for f in plan if f.mode == "warp_base")
+    print(f"anchors: copy_base={copy_n} edit={edit_n} warp_base={warp_n}")
 
     if dry_run:
         for frame in plan:
-            marker = "COPY" if frame.mode == "copy_base" else f"EDIT←{frame.ref}"
+            if frame.mode == "copy_base":
+                marker = "COPY"
+            elif frame.mode == "warp_base":
+                marker = "WARP"
+            else:
+                marker = f"EDIT←{frame.ref}"
             print(f"  {frame.name:10} {marker:10} {frame.delta[:60]}")
         return
 
@@ -935,6 +1088,13 @@ def run_generation(
                 print(f"== {frame.name} == (copy base.png)")
                 save_png(out_path, base)
                 prev_by_tag[frame.tag] = base
+                continue
+            if frame.mode == "warp_base":
+                amp = SWIM1_WARP_AMPS.get(frame.local_i, 0.2)
+                print(f"== {frame.name} == (caudal S warp amp={amp:+.2f})")
+                framed = apply_caudal_s_curve(base, amp)
+                save_png(out_path, framed)
+                prev_by_tag[frame.tag] = framed
                 continue
             print(f"== {frame.name} ==")
             if frame.ref == "prev" and frame.tag in prev_by_tag:
