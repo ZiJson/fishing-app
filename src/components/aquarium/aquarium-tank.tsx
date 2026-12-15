@@ -1,12 +1,29 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SwimmingFish } from '@/components/aquarium/swimming-fish';
 import type { AquariumResident } from '@/data/types';
-import { colors } from '@/theme/colors';
 
 export const MAX_AQUARIUM_FISH = 12;
+
+/** Outdoor lake palette — cool open water, not indoor tank glass. */
+export const LAKE = {
+  skyTop: '#9EC4E8',
+  skyHorizon: '#D7E8F4',
+  hillFar: '#4A6B58',
+  hillNear: '#355545',
+  waterSurface: '#6BB3C4',
+  waterMid: '#2F7A8A',
+  waterDeep: '#163F4A',
+  reedDark: '#2F4A28',
+  reedMid: '#4A6B34',
+  reedLight: '#6B8A42',
+  shore: '#6E5A3C',
+  shoreWet: '#4A4A32',
+  shimmer: 'rgba(255,255,255,0.22)',
+} as const;
 
 type AquariumTankProps = {
   residents: AquariumResident[];
@@ -33,11 +50,7 @@ export function AquariumTank({ residents, opensEncyclopedia = true }: AquariumTa
 
   return (
     <View style={styles.root} onLayout={onLayout}>
-      <View pointerEvents="none" style={styles.waterTop} />
-      <View pointerEvents="none" style={styles.waterMid} />
-      <View pointerEvents="none" style={styles.waterDeep} />
-      <View pointerEvents="none" style={styles.caustic} />
-      <View pointerEvents="none" style={styles.sand} />
+      <LakeBackdrop />
 
       {tankSize.width > 0 && tankSize.height > 0
         ? shown.map((item, index) => (
@@ -57,7 +70,7 @@ export function AquariumTank({ residents, opensEncyclopedia = true }: AquariumTa
         style={[styles.caption, { paddingBottom: Math.max(insets.bottom, 12) }]}
       >
         <Text style={styles.captionTitle}>
-          {shown.length === 1 ? '1 條魚在魚缸裡游動' : `${shown.length} 條魚在魚缸裡游動`}
+          {shown.length === 1 ? '1 條魚在湖裡游動' : `${shown.length} 條魚在湖裡游動`}
         </Text>
         <Text style={styles.captionBody}>
           {overflow > 0
@@ -71,50 +84,189 @@ export function AquariumTank({ residents, opensEncyclopedia = true }: AquariumTa
   );
 }
 
+function LakeBackdrop() {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {/* Sky → open lake water */}
+      <LinearGradient
+        colors={[LAKE.skyTop, LAKE.skyHorizon, LAKE.waterSurface, LAKE.waterMid, LAKE.waterDeep]}
+        locations={[0, 0.16, 0.28, 0.55, 1]}
+        style={StyleSheet.absoluteFill}
+      />
+
+      {/* Far treeline / hills */}
+      <View style={styles.hillFar} />
+      <View style={[styles.hillFar, styles.hillFarRight]} />
+      <View style={styles.hillNear} />
+      <View style={[styles.hillNear, styles.hillNearLeft]} />
+
+      {/* Soft surface glare (open water, not tank glass) */}
+      <View style={styles.surfaceGlare} />
+      <View style={styles.surfaceRipple} />
+
+      {/* Nearshore reeds / water plants */}
+      <View style={styles.reedBankLeft}>
+        <Reed x={0} h={52} w={5} color={LAKE.reedDark} />
+        <Reed x={10} h={68} w={4} color={LAKE.reedMid} />
+        <Reed x={18} h={44} w={5} color={LAKE.reedLight} />
+        <Reed x={28} h={60} w={4} color={LAKE.reedDark} />
+        <Reed x={36} h={38} w={5} color={LAKE.reedMid} />
+        <Reed x={48} h={72} w={4} color={LAKE.reedDark} />
+        <Reed x={58} h={48} w={5} color={LAKE.reedLight} />
+      </View>
+      <View style={styles.reedBankRight}>
+        <Reed x={0} h={58} w={5} color={LAKE.reedMid} />
+        <Reed x={12} h={74} w={4} color={LAKE.reedDark} />
+        <Reed x={22} h={42} w={5} color={LAKE.reedLight} />
+        <Reed x={32} h={64} w={4} color={LAKE.reedMid} />
+        <Reed x={42} h={50} w={5} color={LAKE.reedDark} />
+      </View>
+
+      {/* Lily pad accents mid-water */}
+      <View style={styles.lilyA} />
+      <View style={styles.lilyB} />
+
+      {/* Lakebed / muddy shore shelf */}
+      <LinearGradient
+        colors={['transparent', 'rgba(74,74,50,0.35)', LAKE.shoreWet, LAKE.shore]}
+        locations={[0, 0.25, 0.55, 1]}
+        style={styles.lakebed}
+      />
+    </View>
+  );
+}
+
+function Reed({
+  x,
+  h,
+  w,
+  color,
+}: {
+  x: number;
+  h: number;
+  w: number;
+  color: string;
+}) {
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        left: x,
+        bottom: 0,
+        width: w,
+        height: h,
+        borderTopLeftRadius: w,
+        borderTopRightRadius: w,
+        backgroundColor: color,
+        opacity: 0.92,
+        transform: [{ rotate: x % 20 < 10 ? '-4deg' : '5deg' }],
+      }}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
   root: {
     flex: 1,
     overflow: 'hidden',
-    backgroundColor: '#0a4f4d',
+    backgroundColor: LAKE.waterDeep,
   },
-  waterTop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: '#9ad5d1',
-    opacity: 0.55,
-  },
-  waterMid: {
+  hillFar: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    top: '28%',
-    bottom: '22%',
-    backgroundColor: '#2f8f8a',
-    opacity: 0.7,
+    left: '-8%',
+    width: '62%',
+    top: '11%',
+    height: '12%',
+    borderTopLeftRadius: 120,
+    borderTopRightRadius: 160,
+    backgroundColor: LAKE.hillFar,
+    opacity: 0.85,
   },
-  waterDeep: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: '55%',
-    bottom: 0,
-    backgroundColor: colors.brand,
+  hillFarRight: {
+    left: '48%',
+    width: '58%',
+    top: '13%',
+    height: '11%',
+    borderTopLeftRadius: 140,
+    borderTopRightRadius: 100,
+    opacity: 0.75,
   },
-  caustic: {
+  hillNear: {
     position: 'absolute',
-    left: '8%',
-    right: '18%',
-    top: '8%',
-    height: '18%',
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    right: '-6%',
+    width: '48%',
+    top: '17%',
+    height: '10%',
+    borderTopLeftRadius: 100,
+    borderTopRightRadius: 80,
+    backgroundColor: LAKE.hillNear,
+    opacity: 0.9,
   },
-  sand: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+  hillNearLeft: {
+    left: '-10%',
+    right: undefined,
+    width: '36%',
+    top: '18%',
     height: '9%',
-    backgroundColor: 'rgba(214, 196, 150, 0.35)',
+    borderTopLeftRadius: 80,
+    borderTopRightRadius: 110,
+  },
+  surfaceGlare: {
+    position: 'absolute',
+    left: '12%',
+    right: '22%',
+    top: '24%',
+    height: '7%',
+    borderRadius: 40,
+    backgroundColor: LAKE.shimmer,
+  },
+  surfaceRipple: {
+    position: 'absolute',
+    left: '35%',
+    width: '28%',
+    top: '29%',
+    height: '2.5%',
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  reedBankLeft: {
+    position: 'absolute',
+    left: 6,
+    bottom: '7%',
+    width: 72,
+    height: 80,
+  },
+  reedBankRight: {
+    position: 'absolute',
+    right: 4,
+    bottom: '8%',
+    width: 56,
+    height: 80,
+  },
+  lilyA: {
+    position: 'absolute',
+    left: '22%',
+    bottom: '18%',
+    width: 28,
+    height: 10,
+    borderRadius: 14,
+    backgroundColor: 'rgba(58, 96, 48, 0.55)',
+  },
+  lilyB: {
+    position: 'absolute',
+    right: '28%',
+    bottom: '26%',
+    width: 22,
+    height: 8,
+    borderRadius: 12,
+    backgroundColor: 'rgba(74, 110, 52, 0.45)',
+  },
+  lakebed: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: '14%',
   },
   caption: {
     position: 'absolute',
@@ -126,10 +278,16 @@ const styles = StyleSheet.create({
   captionTitle: {
     fontSize: 15,
     fontWeight: '600',
-    color: 'rgba(255,255,255,0.92)',
+    color: 'rgba(255,255,255,0.94)',
+    textShadowColor: 'rgba(0,0,0,0.35)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   captionBody: {
     fontSize: 13,
-    color: 'rgba(255,255,255,0.72)',
+    color: 'rgba(255,255,255,0.78)',
+    textShadowColor: 'rgba(0,0,0,0.3)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
 });

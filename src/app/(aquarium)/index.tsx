@@ -1,4 +1,4 @@
-import { AquariumTank } from '@/components/aquarium/aquarium-tank';
+import { AquariumTank, LAKE } from '@/components/aquarium/aquarium-tank';
 import { EmptyState } from '@/components/empty-state';
 import { useAquariumResidents } from '@/hooks/use-aquarium-residents';
 import { colors } from '@/theme/colors';
@@ -23,7 +23,7 @@ export default function AquariumScreen() {
           ...(Platform.OS !== 'ios'
             ? {
                 headerStyle: {
-                  backgroundColor: immersive ? colors.brand : colors.systemBackground,
+                  backgroundColor: immersive ? LAKE.waterDeep : colors.systemBackground,
                 },
               }
             : null),
