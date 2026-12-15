@@ -136,17 +136,7 @@ function LakeBackdrop() {
   );
 }
 
-function Reed({
-  x,
-  h,
-  w,
-  color,
-}: {
-  x: number;
-  h: number;
-  w: number;
-  color: string;
-}) {
+function Reed({ x, h, w, color }: { x: number; h: number; w: number; color: string }) {
   return (
     <View
       style={{
