@@ -4,8 +4,8 @@
 
 ## Tabs
 
-- **魚缸** — placeholder（虛擬魚缸後續再做）
-- **圖鑑** — 讀取 SQLite 中的漁獲列表／詳情
+- **魚缸** — 像素魚 Aseprite atlas 游動（從圖鑑「加入魚缸」）
+- **圖鑑** — 讀取 SQLite 中的漁獲列表／詳情；詳情可「加入魚缸」
 - **紀錄** — 相機或相簿 → 伺服器端 Grok 視覺辨識建議魚種 → 確認 → `expo-file-system` + `expo-sqlite`
 
 ## AI fish species ID (xAI Grok via Expo Router)
@@ -36,6 +36,9 @@ Missing key, network errors, or unclear photos fall back to manual species entry
 | `API_AUTH_TOKEN`             | **Server only** (`.env`, never `EXPO_PUBLIC_`) | Bearer secret checked by `src/app/+middleware.ts` for all `/api/*`                                                 |
 | `EXPO_PUBLIC_API_AUTH_TOKEN` | Client                                         | Must match `API_AUTH_TOKEN`; sent as `Authorization: Bearer …`                                                     |
 | `EXPO_PUBLIC_API_URL`        | Client                                         | Absolute base URL for native/device (e.g. `http://192.168.1.10:8081`). Optional on web / when relative fetch works |
+| `FISH_ATLAS_RESOLUTION`      | Server                                         | On-demand atlas generation size (default `96x48`). Single size only                                              |
+| `EXPO_PUBLIC_FISH_ATLAS_RESOLUTION` | Client                                  | Client scale defaults (default `96x48`)                                                                          |
+| `FISH_ATLAS_GENERATOR`       | Server                                         | `lab` (default, xAI + Node lab script) or `procedural` (fast synthetic atlas)                                    |
 
 ```sh
 cp .env.example .env
@@ -97,16 +100,32 @@ Deploy the web/server bundle later with `npx expo export -p web` and `npx eas-cl
 
 To serve an **exported** production bundle locally for testing: `npx expo export -p web` then `npx expo serve`.
 
-## Catch → AI species → encyclopedia
+## Catch → AI species → encyclopedia → aquarium
 
 1. Set `XAI_API_KEY`, matching `API_AUTH_TOKEN` / `EXPO_PUBLIC_API_AUTH_TOKEN`, and `EXPO_PUBLIC_API_URL` if on a physical device.
-2. `npx expo start` → Expo Go.
-3. **紀錄** → camera or library → **確認漁獲**.
-4. Wait for **AI 辨識中…** — species prefills; edit if needed.
-5. **儲存到圖鑑** → detail / **圖鑑** list.
+2. Optional: `FISH_ATLAS_RESOLUTION=96x48` (default) — product aquarium generates **one** atlas size only.
+3. `npx expo start` → Expo Go.
+4. **紀錄** → camera or library → **確認漁獲**.
+5. Wait for **AI 辨識中…** — species prefills; edit if needed.
+6. **儲存到圖鑑** → detail / **圖鑑** list.
+7. Open a catch detail → **加入魚缸** → `POST /api/generate-fish-animation` → fish swims on **魚缸** tab (Aseprite atlas + custom player).
+
+### Fish animation API (on-demand)
+
+| Item | Value |
+| --- | --- |
+| Generate | `POST /api/generate-fish-animation` — **only** from 圖鑑 **加入魚缸** |
+| Body | `{ "catchId": string, "species": string }` |
+| Success | `{ …, pngBase64, sheetJson, generator, cached: false }` |
+| Persist | Client writes `document/aquarium-atlases/<catchId>/fish.{png,json}` + SQLite URIs |
+| Aquarium load | Reads those file URIs via `loadResidentAtlas` — **no** generate call |
+| Optional GET | `GET /api/fish-atlas?catchId=…&file=json\|png` (server `.generated/atlases/<catchId>/`) |
+| Config | `FISH_ATLAS_RESOLUTION` (default `96x48`), `FISH_ATLAS_GENERATOR` (`lab` \| `procedural`) |
+| Entrypoint | `node scripts/generate-fish-atlas-on-demand.mjs` (lab → `scripts/generate-ai-fish-sheets.mjs`) |
 
 ## Stack notes
 
-- Data: `src/data/` (`db.ts`, `catches.ts`, `catch-photos.ts`)
+- Data: `src/data/` (`db.ts`, `catches.ts`, `aquarium.ts`, `aquarium-atlases.ts`, `catch-photos.ts`)
 - Species ID: client `src/services/speciesId.ts` → server `POST /api/identify-species` → Grok
-- No aquarium swimming / 3D in this step
+- Aquarium: `src/components/aquarium/*` + `src/hooks/use-swimming-fish.ts` (Aseprite player from pixel-fish lab)
+- On-demand generator (Node, **no Python**): `scripts/generate-fish-atlas-on-demand.mjs` + `sharp`
